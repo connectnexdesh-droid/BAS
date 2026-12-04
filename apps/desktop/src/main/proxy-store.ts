@@ -1,6 +1,7 @@
 import { safeStorage } from 'electron';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import type { ProxyProtocol } from '@bas/workflow-core';
 
 export interface StoredProxySettings {
@@ -86,7 +87,7 @@ export async function writeProxyStore(userDataPath: string, store: ProxyStore): 
   await fs.mkdir(root, { recursive: true });
   const encrypted = safeStorage.encryptString(JSON.stringify(validateStore(store))).toString('base64');
   const filePath = path.join(root, STORE_FILE);
-  const temporaryPath = filePath + '.' + crypto.randomUUID() + '.tmp';
+  const temporaryPath = filePath + '.' + randomUUID() + '.tmp';
   try {
     await fs.writeFile(temporaryPath, STORE_HEADER + encrypted + '\\n', { encoding: 'utf8', flag: 'wx', mode: 0o600 });
     await fs.rename(temporaryPath, filePath);

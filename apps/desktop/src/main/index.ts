@@ -128,13 +128,22 @@ function getProxyStorePath(): string {
 function isProxyProtocol(value: unknown): value is ProxyProtocol {
   return value === 'http' || value === 'https' || value === 'socks5';
 }
+function hasControlCharacters(value: string): boolean {
+  return Array.from(value).some((character) => {
+    const code = character.charCodeAt(0);
+    return code < 32 || code === 127;
+  });
+}
 function validateProxyInput(input: unknown): ProxySettingsInput {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Proxy settings must be an object.');
   const value = input as Record<string, unknown>;
   if (typeof value.enabled !== 'boolean') throw new Error('Choose whether the proxy is enabled.');
   if (!isProxyProtocol(value.protocol)) throw new Error('Choose HTTP, HTTPS or SOCKS5.');
   const host = typeof value.host === 'string' ? value.host.trim() : '';
-  if (host.length > 255 || /[\\s\\/@?#\\\\\\u0000-\\u001f]/.test(host)) {
+  const invalidHostCharacter = ['/', '@', '?', '#', String.fromCharCode(92)];
+  if (host.length > 255 || hasControlCharacters(host)
+    || Array.from(host).some((character) => character.trim() === '')
+    || invalidHostCharacter.some((character) => host.includes(character))) {
     throw new Error('Enter a valid proxy host without a URL scheme or path.');
   }
   const port = typeof value.port === 'number' ? value.port : Number(value.port);
@@ -150,10 +159,10 @@ function validateProxyInput(input: unknown): ProxySettingsInput {
     }
   }
   const bypass = typeof value.bypass === 'string' ? value.bypass.trim() : '';
-  if (bypass.length > 1000 || /[\\u0000-\\u001f]/.test(bypass)) throw new Error('Proxy bypass rules are too long or contain invalid characters.');
+  if (bypass.length > 1000 || hasControlCharacters(bypass)) throw new Error('Proxy bypass rules are too long or contain invalid characters.');
   const username = typeof value.username === 'string' ? value.username.trim() : '';
   const password = typeof value.password === 'string' ? value.password : '';
-  if (username.length > 512 || password.length > 512 || /[\\u0000-\\u001f]/.test(username + password)) {
+  if (username.length > 512 || password.length > 512 || hasControlCharacters(username) || hasControlCharacters(password)) {
     throw new Error('Proxy credentials must be 512 characters or fewer and cannot contain control characters.');
   }
   if (Boolean(username) !== Boolean(password)) throw new Error('Enter both a proxy username and password, or leave both blank.');
@@ -366,7 +375,7 @@ async function deleteBrowserProfile(input: unknown): Promise<BrowserProfile[]> {
     const updated = profiles.filter((profile) => profile.id !== profileId);
     await writeProfileRegistry(updated);
     await fs.rm(getProfileDirectory(profileId), { recursive: true, force: true });
-    await removeProfileProxySettings(getProxyStorePath(), profileId);
+    await removeProfileProxySettings(getProxyStorePath(), profileId).catch(() => undefined);
     return updated;
   });
 }

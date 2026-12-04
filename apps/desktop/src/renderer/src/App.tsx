@@ -7,7 +7,7 @@ import { Play, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Ca
 import {
   createDefaultWorkflow, createWorkflowNode, getExecutionOrder,
   type ActionType, type ExecutionTarget, type RuntimeLog,
-  type WorkflowDefinition, type WorkflowNodeDefinition, type BrowserProfile, type RecordedAction, type RecorderTab, type ProxyProfileSettings, type ProxySettingsInput, type ProxyTestResult, type ProxyProtocol
+  type WorkflowDefinition, type WorkflowNodeDefinition, type BrowserProfile, type RecordedAction, type RecorderTab, type ProxySettingsInput, type ProxyTestResult, type ProxyProtocol
 } from '@bas/workflow-core';
 
 interface CanvasData extends Record<string, unknown> {

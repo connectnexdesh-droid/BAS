@@ -112,3 +112,5 @@
 12. Search by action name, action type and comment; confirm filtering does not change execution order.
 13. Shift-select a range, Ctrl-select individual actions, then copy/paste, duplicate, delete and reorder the block.
 14. Assign the same group name to adjacent actions; collapse the group, run it, and toggle all its actions on/off.
+15. Open a popup from a Click action, then run Wait for Popup; confirm the already-open popup is captured, assigned the configured tab name and becomes active.
+16. Start Wait for Popup before opening a popup manually in Chromium; confirm it is captured and focused.

@@ -102,6 +102,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
       page = firstPage;
       const tabs = new Map<string, Page>();
       const pageAliases = new Map<Page, string>();
+      const pendingPopups: { opener: Page; popup: Page }[] = [];
       const pageCloseListeners = new WeakSet<Page>();
       const registerTab = (tabName: string, tabPage: Page): void => {
         const previousName = pageAliases.get(tabPage);
@@ -114,6 +115,10 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
         pageAliases.set(tabPage, tabName);
         if (pageCloseListeners.has(tabPage)) return;
         pageCloseListeners.add(tabPage);
+        tabPage.on('popup', (popup) => {
+          pendingPopups.push({ opener: tabPage, popup });
+          if (pendingPopups.length > 32) pendingPopups.shift();
+        });
         tabPage.on('close', () => {
           const currentName = pageAliases.get(tabPage);
           if (currentName) tabs.delete(currentName);
@@ -232,12 +237,28 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             if (!/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/.test(tabName)) {
               throw new Error('Wait for Popup requires a valid tab name (letters, numbers, _ or -).');
             }
-            if (tabs.has(tabName)) throw new Error('A browser tab named "' + tabName + '" already exists.');
+            const pendingIndex = pendingPopups.findIndex((item) => item.opener === activePage && !item.popup.isClosed());
+            const pendingPopup = pendingIndex >= 0 ? pendingPopups[pendingIndex]?.popup : undefined;
+            const namedPage = tabs.get(tabName);
+            if (namedPage && namedPage !== pendingPopup && !namedPage.isClosed()) {
+              throw new Error('A browser tab named "' + tabName + '" already exists.');
+            }
             const state = text(node, 'state', 'domcontentloaded');
             if (state !== 'domcontentloaded' && state !== 'load' && state !== 'networkidle') {
               throw new Error('Wait for Popup state must be domcontentloaded, load or networkidle.');
             }
-            const popup = await activePage.waitForEvent('popup', { timeout: timeoutMs });
+            let popup: Page;
+            if (pendingIndex >= 0) {
+              const pending = pendingPopups.splice(pendingIndex, 1)[0];
+              if (!pending) throw new Error('The pending popup could not be retrieved.');
+              popup = pending.popup;
+            } else {
+              popup = await activePage.waitForEvent('popup', { timeout: timeoutMs });
+            }
+            const existingPage = tabs.get(tabName);
+            if (existingPage && existingPage !== popup && !existingPage.isClosed()) {
+              throw new Error('A browser tab named "' + tabName + '" already exists.');
+            }
             registerTab(tabName, popup);
             page = popup;
             await popup.bringToFront();

@@ -7,7 +7,7 @@ export const ACTION_TIMEOUT_MAX_MS = 120_000;
 export const ACTION_RETRY_MAX = 3;
 export const WORKFLOW_TIMEOUT_MAX_MS = 86_400_000;
 export const TIMED_ACTIONS: readonly ActionType[] = [
-  'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'click', 'typeText', 'selectOption', 'newTab', 'screenshot'
+  'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'click', 'doubleClick', 'rightClick', 'hover', 'typeText', 'selectOption', 'newTab', 'screenshot'
 ];
 export const RETRYABLE_ACTIONS: readonly ActionType[] = ['openUrl', 'waitForLoadState', 'typeText', 'selectOption', 'screenshot'];
 
@@ -19,6 +19,9 @@ const defaults: Record<ActionType, { label: string; config: Record<string, strin
   goForward: { label: 'Go Forward', config: {} },
   waitForLoadState: { label: 'Wait for Load State', config: { state: 'load' } },
   click: { label: 'Click Element', config: { selector: 'button' } },
+  doubleClick: { label: 'Double Click Element', config: { selector: 'button' } },
+  rightClick: { label: 'Right Click Element', config: { selector: 'button' } },
+  hover: { label: 'Hover Element', config: { selector: 'button' } },
   typeText: { label: 'Type Text', config: { selector: 'input', text: 'Hello world' } },
   selectOption: { label: 'Select Option', config: { selector: 'select', value: 'option-value' } },
   newTab: { label: 'New Tab', config: { tabName: 'tab2', url: '' } },
@@ -76,7 +79,7 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
 
   const ids = new Set<string>();
   let starts = 0;
-  const actions: ActionType[] = ['start', 'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'click', 'typeText', 'selectOption', 'newTab', 'switchTab', 'closeTab', 'wait', 'screenshot', 'log'];
+  const actions: ActionType[] = ['start', 'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'click', 'doubleClick', 'rightClick', 'hover', 'typeText', 'selectOption', 'newTab', 'switchTab', 'closeTab', 'wait', 'screenshot', 'log'];
   for (const node of workflow.nodes) {
     if (!node || typeof node.id !== 'string' || !node.id.trim() || ids.has(node.id)) throw new Error('Node IDs must be present and unique.');
     ids.add(node.id);

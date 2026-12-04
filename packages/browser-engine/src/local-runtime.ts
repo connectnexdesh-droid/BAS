@@ -160,6 +160,27 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             emitLog(emit, 'success', 'Clicked ' + selector, node.id);
             break;
           }
+          case 'doubleClick': {
+            const selector = text(node, 'selector').trim();
+            if (!selector) throw new Error('Double Click Element requires a CSS selector.');
+            await page.locator(selector).first().dblclick({ timeout: timeoutMs });
+            emitLog(emit, 'success', 'Double-clicked ' + selector, node.id);
+            break;
+          }
+          case 'rightClick': {
+            const selector = text(node, 'selector').trim();
+            if (!selector) throw new Error('Right Click Element requires a CSS selector.');
+            await page.locator(selector).first().click({ button: 'right', timeout: timeoutMs });
+            emitLog(emit, 'success', 'Right-clicked ' + selector, node.id);
+            break;
+          }
+          case 'hover': {
+            const selector = text(node, 'selector').trim();
+            if (!selector) throw new Error('Hover Element requires a CSS selector.');
+            await page.locator(selector).first().hover({ timeout: timeoutMs });
+            emitLog(emit, 'success', 'Hovered over ' + selector, node.id);
+            break;
+          }
           case 'typeText': {
             const selector = text(node, 'selector').trim();
             if (!selector) throw new Error('Type Text requires a CSS selector.');

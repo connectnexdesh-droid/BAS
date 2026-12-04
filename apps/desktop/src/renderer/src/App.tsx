@@ -3,7 +3,7 @@ import { ReactFlow,
   addEdge, Background, BackgroundVariant, Controls, MiniMap, MarkerType,
   useEdgesState, useNodesState, type Connection, type Edge, type Node
 } from '@xyflow/react';
-import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, ArrowLeft, ArrowRight, RefreshCw, PanelTopClose, ChevronUp, ChevronDown, ChevronRight, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2, Bookmark, Search } from 'lucide-react';
+import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, MousePointer2, MousePointerClick, Hand, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, ArrowLeft, ArrowRight, RefreshCw, PanelTopClose, ChevronUp, ChevronDown, ChevronRight, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2, Bookmark, Search } from 'lucide-react';
 import {
   ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, ACTION_TIMEOUT_MAX_MS, ACTION_TIMEOUT_MIN_MS,
   RETRYABLE_ACTIONS, TIMED_ACTIONS, WORKFLOW_TIMEOUT_MAX_MS,
@@ -58,6 +58,9 @@ const actionButtons: { action: ActionType; label: string; icon: typeof Play }[] 
   { action: 'goForward', label: 'Go Forward', icon: ArrowRight },
   { action: 'waitForLoadState', label: 'Wait for Load State', icon: Timer },
   { action: 'click', label: 'Click Element', icon: MousePointer2 },
+  { action: 'doubleClick', label: 'Double Click', icon: MousePointerClick },
+  { action: 'rightClick', label: 'Right Click', icon: MousePointer2 },
+  { action: 'hover', label: 'Hover Element', icon: Hand },
   { action: 'typeText', label: 'Type Text', icon: Type },
   { action: 'selectOption', label: 'Select Option', icon: ListChecks },
   { action: 'newTab', label: 'New Tab', icon: Plus },
@@ -658,7 +661,7 @@ export default function App() {
   };
 
   const configField = selected?.data.action === 'openUrl' ? 'url'
-    : selected?.data.action === 'click' ? 'selector'
+    : selected?.data.action === 'click' || selected?.data.action === 'doubleClick' || selected?.data.action === 'rightClick' || selected?.data.action === 'hover' ? 'selector'
     : selected?.data.action === 'typeText' ? 'selector'
     : selected?.data.action === 'selectOption' ? 'selector'
     : selected?.data.action === 'newTab' || selected?.data.action === 'switchTab' || selected?.data.action === 'closeTab' ? 'tabName'
@@ -991,6 +994,7 @@ export default function App() {
                   )}
                 </div>
               )}
+              {(selected.data.action === 'doubleClick' || selected.data.action === 'rightClick' || selected.data.action === 'hover') && <div className="hint">This action targets the first element matching the CSS selector. It is not automatically retried because it may trigger page-side effects.</div>}
               {selected.data.action === 'waitForLoadState' && <div className="hint">Waits for the current page to reach the selected document/network load state. Network idle waits until requests settle.</div>}
               {(selected.data.action === 'reload' || selected.data.action === 'goBack' || selected.data.action === 'goForward') && <div className="hint">Uses the active browser tab and respects the action timeout configured below.</div>}
               {(selected.data.action === 'newTab' || selected.data.action === 'switchTab' || selected.data.action === 'closeTab') && <div className="hint">Use a unique tab name. New Tab creates it; Switch Tab and Close Tab target that same name.</div>}

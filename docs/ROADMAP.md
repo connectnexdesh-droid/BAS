@@ -136,7 +136,8 @@ The current runner supports only a single sequential path and a small action set
 
 - [x] Open URL, reload, back, forward and wait for DOMContentLoaded, Load or Network Idle.
 - [ ] Wait for navigation events initiated by browser interactions.
-- Click, double-click, right-click, hover and drag/drop.
+- [x] Click, double-click, right-click and hover.
+- [ ] Drag/drop.
 - Type text, clear fields, press keys and send special keys.
 - Native mouse and keyboard input modes where supported.
 - Scroll, select options and interact with checkboxes/radio controls.

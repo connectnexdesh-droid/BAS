@@ -70,6 +70,8 @@
 - [x] Wait for DOMContentLoaded, Load or Network Idle
 - [x] Validate load-state configuration and expose retry only for the idempotent wait action
 - [ ] Wait for navigation events initiated by clicks/forms and capture navigation responses
+- [x] Click, Double Click, Right Click and Hover element actions
+- [ ] Drag/drop and keyboard input actions
 
 ## Current limitations
 - Failure handling currently supports Stop or Continue; branch-based Try/Catch/Finally and custom recovery handlers are not implemented.

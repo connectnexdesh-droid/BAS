@@ -59,6 +59,8 @@ const actionButtons: { action: ActionType; label: string; icon: typeof Play }[] 
   { action: 'waitForLoadState', label: 'Wait for Load State', icon: Timer },
   { action: 'waitForElement', label: 'Wait for Element', icon: Eye },
   { action: 'waitForUrl', label: 'Wait for URL', icon: Globe },
+  { action: 'waitForNavigation', label: 'Wait for Navigation', icon: ArrowRight },
+  { action: 'waitForPopup', label: 'Wait for Popup', icon: PanelTopClose },
   { action: 'click', label: 'Click Element', icon: MousePointer2 },
   { action: 'doubleClick', label: 'Double Click', icon: MousePointerClick },
   { action: 'rightClick', label: 'Right Click', icon: MousePointer2 },
@@ -696,6 +698,8 @@ export default function App() {
     : selected?.data.action === 'waitForLoadState' ? 'state'
     : selected?.data.action === 'waitForElement' ? 'selector'
     : selected?.data.action === 'waitForUrl' ? 'urlPattern'
+    : selected?.data.action === 'waitForNavigation' ? 'state'
+    : selected?.data.action === 'waitForPopup' ? 'tabName'
     : selected?.data.action === 'log' ? 'message' : null;
   const secondaryField = selected?.data.action === 'typeText' ? 'text'
     : selected?.data.action === 'selectOption' ? 'value'
@@ -703,6 +707,7 @@ export default function App() {
     : selected?.data.action === 'dragDrop' ? 'targetSelector'
     : selected?.data.action === 'scroll' ? 'distancePx'
     : selected?.data.action === 'waitForElement' ? 'state'
+    : selected?.data.action === 'waitForPopup' ? 'state'
     : selected?.data.action === 'uploadFile' ? 'filePath'
     : selected?.data.action === 'downloadFile' ? 'savePath' : null;
   const supportsTimeout = selected ? TIMED_ACTIONS.includes(selected.data.action) : false;
@@ -1008,13 +1013,17 @@ export default function App() {
                   : <input type={configField === 'durationMs' ? 'number' : 'text'} value={String(selected.data.config[configField] ?? '')}
                     onChange={(event) => updateSelected(configField, configField === 'durationMs' ? Number(event.target.value) : event.target.value)} />}
               </label>}
-              {secondaryField && <label>{selected?.data.action === 'selectOption' ? 'Option value' : selected?.data.action === 'newTab' ? 'Initial URL (optional)' : selected?.data.action === 'dragDrop' ? 'Drop target CSS selector' : selected?.data.action === 'scroll' ? 'Scroll distance (px)' : selected?.data.action === 'uploadFile' ? 'Local file to upload' : selected?.data.action === 'downloadFile' ? 'Download destination' : 'Text to enter'}
+              {secondaryField && <label>{selected?.data.action === 'selectOption' ? 'Option value' : selected?.data.action === 'newTab' ? 'Initial URL (optional)' : selected?.data.action === 'dragDrop' ? 'Drop target CSS selector' : selected?.data.action === 'scroll' ? 'Scroll distance (px)' : selected?.data.action === 'waitForPopup' ? 'Popup readiness condition' : selected?.data.action === 'uploadFile' ? 'Local file to upload' : selected?.data.action === 'downloadFile' ? 'Download destination' : 'Text to enter'}
                 {selected?.data.action === 'newTab'
                   ? <input type="url" placeholder="https://example.com" value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} />
-                  : selected?.data.action === 'waitForElement'
-                    ? <select value={String(selected.data.config.state ?? 'visible')} onChange={(event) => updateSelected('state', event.target.value)}>
-                      <option value="visible">Visible</option><option value="hidden">Hidden</option><option value="attached">Attached</option><option value="detached">Detached</option>
+                  : selected?.data.action === 'waitForPopup'
+                    ? <select value={String(selected.data.config.state ?? 'domcontentloaded')} onChange={(event) => updateSelected('state', event.target.value)}>
+                      <option value="domcontentloaded">DOM content loaded</option><option value="load">Load</option><option value="networkidle">Network idle</option>
                     </select>
+                    : selected?.data.action === 'waitForElement'
+                      ? <select value={String(selected.data.config.state ?? 'visible')} onChange={(event) => updateSelected('state', event.target.value)}>
+                        <option value="visible">Visible</option><option value="hidden">Hidden</option><option value="attached">Attached</option><option value="detached">Detached</option>
+                      </select>
                   : selected?.data.action === 'scroll'
                     ? <input type="number" min={1} max={5000} step={50} value={String(selected.data.config[secondaryField] ?? 600)} onChange={(event) => updateSelected(secondaryField, Number(event.target.value))} />
                     : selected?.data.action === 'dragDrop'
@@ -1085,6 +1094,8 @@ export default function App() {
               {selected.data.action === 'uploadFile' && <div className="hint">Uploads the selected local file to a file input. The absolute path is stored in this workflow and may need to be selected again on another PC.</div>}
               {selected.data.action === 'downloadFile' && <div className="hint">Clicks the selected element, waits for a browser download and saves it to the chosen destination. The save path is local to this PC.</div>}
               {selected.data.action === 'waitForUrl' && <div className="hint">Waits until the main page URL matches a Playwright glob pattern, for example https://example.com/**.</div>}
+              {selected.data.action === 'waitForNavigation' && <div className="hint">Waits for the next main-frame navigation initiated by the page or an earlier external event. The action records the destination URL and HTTP status when available.</div>}
+              {selected.data.action === 'waitForPopup' && <div className="hint">Waits for a popup opened by the active tab, assigns it the tab name above and switches execution to that popup. Use Switch Tab later to return to another tab.</div>}
               {selected.data.action === 'waitForLoadState' && <div className="hint">Waits for the current page to reach the selected document/network load state. Network idle waits until requests settle.</div>}
               {(selected.data.action === 'reload' || selected.data.action === 'goBack' || selected.data.action === 'goForward') && <div className="hint">Uses the active browser tab and respects the action timeout configured below.</div>}
               {(selected.data.action === 'newTab' || selected.data.action === 'switchTab' || selected.data.action === 'closeTab') && <div className="hint">Use a unique tab name. New Tab creates it; Switch Tab and Close Tab target that same name.</div>}

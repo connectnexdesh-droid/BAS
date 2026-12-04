@@ -100,10 +100,18 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
       page = initialPages[0];
       const tabs = new Map<string, Page>();
       const pageAliases = new Map<Page, string>();
+      const pageCloseListeners = new WeakSet<Page>();
       const registerTab = (tabName: string, tabPage: Page): void => {
-        if (pageAliases.has(tabPage)) return;
+        const previousName = pageAliases.get(tabPage);
+        if (previousName && previousName !== tabName) tabs.delete(previousName);
+        const existingPage = tabs.get(tabName);
+        if (existingPage && existingPage !== tabPage && !existingPage.isClosed()) {
+          throw new Error('A browser tab named "' + tabName + '" already exists.');
+        }
         tabs.set(tabName, tabPage);
         pageAliases.set(tabPage, tabName);
+        if (pageCloseListeners.has(tabPage)) return;
+        pageCloseListeners.add(tabPage);
         tabPage.on('close', () => {
           const currentName = pageAliases.get(tabPage);
           if (currentName) tabs.delete(currentName);
@@ -197,6 +205,42 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             if (!pattern) throw new Error('Wait for URL requires a URL glob pattern.');
             await page.waitForURL(pattern, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
             emitLog(emit, 'success', 'URL matched pattern ' + pattern + ': ' + page.url(), node.id);
+            break;
+          }
+          case 'waitForNavigation': {
+            const activePage = page;
+            if (!activePage || activePage.isClosed()) throw new Error('No active browser tab is available.');
+            const state = text(node, 'state', 'domcontentloaded');
+            if (state !== 'domcontentloaded' && state !== 'load' && state !== 'networkidle') {
+              throw new Error('Wait for Navigation state must be domcontentloaded, load or networkidle.');
+            }
+            const response = await activePage.waitForNavigation({
+              waitUntil: state as 'domcontentloaded' | 'load' | 'networkidle',
+              timeout: timeoutMs
+            });
+            emitLog(emit, 'success', response
+              ? 'Navigation completed: HTTP ' + response.status() + ' ' + response.url()
+              : 'Same-document navigation completed at ' + activePage.url(), node.id);
+            break;
+          }
+          case 'waitForPopup': {
+            const activePage = page;
+            if (!activePage || activePage.isClosed()) throw new Error('No active browser tab is available.');
+            const tabName = text(node, 'tabName').trim();
+            if (!/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/.test(tabName)) {
+              throw new Error('Wait for Popup requires a valid tab name (letters, numbers, _ or -).');
+            }
+            if (tabs.has(tabName)) throw new Error('A browser tab named "' + tabName + '" already exists.');
+            const state = text(node, 'state', 'domcontentloaded');
+            if (state !== 'domcontentloaded' && state !== 'load' && state !== 'networkidle') {
+              throw new Error('Wait for Popup state must be domcontentloaded, load or networkidle.');
+            }
+            const popup = await activePage.waitForEvent('popup', { timeout: timeoutMs });
+            registerTab(tabName, popup);
+            page = popup;
+            await popup.bringToFront();
+            await popup.waitForLoadState(state as 'domcontentloaded' | 'load' | 'networkidle', { timeout: timeoutMs });
+            emitLog(emit, 'success', 'Captured popup and registered it as tab "' + tabName + '": ' + popup.url(), node.id);
             break;
           }
           case 'openUrl': {

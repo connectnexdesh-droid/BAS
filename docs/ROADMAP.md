@@ -136,7 +136,7 @@ The current runner supports only a single sequential path and a small action set
 
 - [x] Open URL, reload, back, forward and wait for DOMContentLoaded, Load or Network Idle.
 - [x] Wait for navigation events initiated by Click, Press Key and Select Option actions; capture response URL/status or same-document navigation.
-- [ ] Add a standalone wait-for-navigation trigger for popup and externally initiated navigation.
+- [x] Add a standalone Wait for Navigation action for the next main-frame navigation, including externally initiated navigation.
 - [x] Wait for an element to become visible, hidden, attached or detached.
 - [x] Wait for a main-page URL glob pattern to match.
 - [x] Click, double-click, right-click and hover.
@@ -154,7 +154,8 @@ The current runner supports only a single sequential path and a small action set
 - [x] Download triggered by a selected element and saved to a chosen destination.
 - [x] Native Windows file-open and save dialogs exposed through a restricted preload bridge.
 - [x] Handle JavaScript alert, confirm, prompt and beforeunload dialogs from Click actions.
-- [ ] Standalone dialog event listeners and browser popup management.
+- [ ] Standalone dialog event listeners.
+- [x] Browser popup management through the Wait for Popup action, including named-tab registration and focus switching.
 - Browser dialogs, alerts and confirmations.
 - Screenshots and page/element screenshots.
 - Cookies, local/session storage and browser settings.

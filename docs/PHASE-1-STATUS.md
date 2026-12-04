@@ -59,7 +59,7 @@
 - [x] Run a whole group or enable/disable all actions in a group
 - [x] Add per-action comments and bookmarks; preserve them in workflow JSON
 - [x] Search actions by name, type or comment
-- [ ] Add collapsible action groups
+- [x] Add collapsible action groups
 - [x] Run from a selected action; earlier actions are skipped without modifying the saved workflow
 - [x] Run only the selected action without modifying the saved workflow
 - [ ] Restart execution state from a selected action and preserve step history
@@ -70,7 +70,7 @@
 - [x] Wait for DOMContentLoaded, Load or Network Idle
 - [x] Validate load-state configuration and expose retry only for the idempotent wait action
 - [x] Wait for navigation events initiated by Click, Press Key and Select Option actions; capture response URL/status or same-document navigation
-- [ ] Standalone wait-for-navigation trigger for popup and externally initiated navigation
+- [x] Standalone Wait for Navigation action for the next main-frame navigation, including externally initiated navigation
 - [x] Wait for Element (visible, hidden, attached, detached) with iframe targeting
 - [x] Wait for URL using a Playwright glob pattern
 - [x] Click, Double Click, Right Click and Hover element actions
@@ -83,7 +83,8 @@
 - [x] Download triggered by a selected element and saved to a chosen destination
 - [x] Native Windows file-open and save dialogs through a restricted preload bridge
 - [x] Handle JavaScript alert, confirm, prompt and beforeunload dialogs from Click actions
-- [ ] Standalone dialog event listeners and browser popup management
+- [ ] Standalone dialog event listeners
+- [x] Wait for Popup: capture a popup opened by the active tab, register a named tab and switch execution to it
 - [ ] Native mouse/keyboard input modes, nested frame chains and frame-aware selector picking
 
 ## Current limitations
@@ -94,7 +95,7 @@
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2H — Browser Actions:** add standalone dialog event listeners, popup management, nested frame chains and native mouse/keyboard modes.
+**Phase 2H — Browser Actions:** add standalone dialog event listeners, nested frame chains, frame-aware selector picking and native mouse/keyboard input modes.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.

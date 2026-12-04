@@ -71,7 +71,10 @@
 - [x] Validate load-state configuration and expose retry only for the idempotent wait action
 - [ ] Wait for navigation events initiated by clicks/forms and capture navigation responses
 - [x] Click, Double Click, Right Click and Hover element actions
-- [ ] Drag/drop and keyboard input actions
+- [x] Drag and Drop between source/target CSS selectors
+- [x] Clear Field and Press Key actions
+- [x] Scroll Page with direction and distance controls
+- [ ] Native mouse/keyboard input modes and frame/iframe interactions
 
 ## Current limitations
 - Failure handling currently supports Stop or Continue; branch-based Try/Catch/Finally and custom recovery handlers are not implemented.

@@ -3,7 +3,7 @@ import { ReactFlow,
   addEdge, Background, BackgroundVariant, Controls, MiniMap, MarkerType,
   useEdgesState, useNodesState, type Connection, type Edge, type Node
 } from '@xyflow/react';
-import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, MousePointer2, MousePointerClick, Hand, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, ArrowLeft, ArrowRight, RefreshCw, PanelTopClose, ChevronUp, ChevronDown, ChevronRight, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2, Bookmark, Search } from 'lucide-react';
+import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, MousePointer2, MousePointerClick, Hand, Eraser, Keyboard, Move, ArrowDownUp, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, ArrowLeft, ArrowRight, RefreshCw, PanelTopClose, ChevronUp, ChevronDown, ChevronRight, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2, Bookmark, Search } from 'lucide-react';
 import {
   ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, ACTION_TIMEOUT_MAX_MS, ACTION_TIMEOUT_MIN_MS,
   RETRYABLE_ACTIONS, TIMED_ACTIONS, WORKFLOW_TIMEOUT_MAX_MS,
@@ -61,6 +61,10 @@ const actionButtons: { action: ActionType; label: string; icon: typeof Play }[] 
   { action: 'doubleClick', label: 'Double Click', icon: MousePointerClick },
   { action: 'rightClick', label: 'Right Click', icon: MousePointer2 },
   { action: 'hover', label: 'Hover Element', icon: Hand },
+  { action: 'clearField', label: 'Clear Field', icon: Eraser },
+  { action: 'pressKey', label: 'Press Key', icon: Keyboard },
+  { action: 'dragDrop', label: 'Drag and Drop', icon: Move },
+  { action: 'scroll', label: 'Scroll Page', icon: ArrowDownUp },
   { action: 'typeText', label: 'Type Text', icon: Type },
   { action: 'selectOption', label: 'Select Option', icon: ListChecks },
   { action: 'newTab', label: 'New Tab', icon: Plus },
@@ -661,7 +665,10 @@ export default function App() {
   };
 
   const configField = selected?.data.action === 'openUrl' ? 'url'
-    : selected?.data.action === 'click' || selected?.data.action === 'doubleClick' || selected?.data.action === 'rightClick' || selected?.data.action === 'hover' ? 'selector'
+    : selected?.data.action === 'click' || selected?.data.action === 'doubleClick' || selected?.data.action === 'rightClick' || selected?.data.action === 'hover' || selected?.data.action === 'clearField' ? 'selector'
+    : selected?.data.action === 'dragDrop' ? 'sourceSelector'
+    : selected?.data.action === 'pressKey' ? 'key'
+    : selected?.data.action === 'scroll' ? 'direction'
     : selected?.data.action === 'typeText' ? 'selector'
     : selected?.data.action === 'selectOption' ? 'selector'
     : selected?.data.action === 'newTab' || selected?.data.action === 'switchTab' || selected?.data.action === 'closeTab' ? 'tabName'
@@ -670,7 +677,9 @@ export default function App() {
     : selected?.data.action === 'log' ? 'message' : null;
   const secondaryField = selected?.data.action === 'typeText' ? 'text'
     : selected?.data.action === 'selectOption' ? 'value'
-    : selected?.data.action === 'newTab' ? 'url' : null;
+    : selected?.data.action === 'newTab' ? 'url'
+    : selected?.data.action === 'dragDrop' ? 'targetSelector'
+    : selected?.data.action === 'scroll' ? 'distancePx' : null;
   const supportsTimeout = selected ? TIMED_ACTIONS.includes(selected.data.action) : false;
   const supportsRetries = selected ? RETRYABLE_ACTIONS.includes(selected.data.action) : false;
 
@@ -925,24 +934,31 @@ export default function App() {
                 <span>Bookmark this action</span>
                 <input type="checkbox" checked={selected.data.config.bookmarked === true} onChange={(event) => updateSelected('bookmarked', event.target.checked)} />
               </label>
-              {configField && <label>{configField === 'url' ? 'Website URL' : configField === 'selector' ? 'CSS selector' : configField === 'tabName' ? 'Tab name' : configField === 'durationMs' ? 'Duration (ms)' : configField === 'state' ? 'Wait until' : 'Log message'}
+              {configField && <label>{configField === 'url' ? 'Website URL' : configField === 'selector' ? 'CSS selector' : configField === 'sourceSelector' ? 'Source CSS selector' : configField === 'key' ? 'Key to press' : configField === 'direction' ? 'Scroll direction' : configField === 'tabName' ? 'Tab name' : configField === 'durationMs' ? 'Duration (ms)' : configField === 'state' ? 'Wait until' : 'Log message'}
                 {configField === 'message' ? <textarea value={String(selected.data.config[configField] ?? '')} onChange={(event) => updateSelected(configField, event.target.value)} />
                   : configField === 'state' ? <select value={String(selected.data.config.state ?? 'load')} onChange={(event) => updateSelected('state', event.target.value)}>
                     <option value="domcontentloaded">DOM content loaded</option>
                     <option value="load">Load</option>
                     <option value="networkidle">Network idle</option>
                   </select>
-                  : configField === 'selector' ? <div className="selector-field-row">
+                  : configField === 'direction' ? <select value={String(selected.data.config.direction ?? 'down')} onChange={(event) => updateSelected('direction', event.target.value)}>
+                    <option value="down">Down</option><option value="up">Up</option><option value="left">Left</option><option value="right">Right</option>
+                  </select>
+                  : configField === 'sourceSelector' || configField === 'selector' ? <div className="selector-field-row">
                     <input type="text" value={String(selected.data.config[configField] ?? '')} onChange={(event) => updateSelected(configField, event.target.value)} />
                     <button type="button" className="pick-selector-button" onClick={() => void pickSelector()} disabled={!recording || recordingBusy}>Pick</button>
                   </div>
                   : <input type={configField === 'durationMs' ? 'number' : 'text'} value={String(selected.data.config[configField] ?? '')}
                     onChange={(event) => updateSelected(configField, configField === 'durationMs' ? Number(event.target.value) : event.target.value)} />}
               </label>}
-              {secondaryField && <label>{selected?.data.action === 'selectOption' ? 'Option value' : selected?.data.action === 'newTab' ? 'Initial URL (optional)' : 'Text to enter'}
+              {secondaryField && <label>{selected?.data.action === 'selectOption' ? 'Option value' : selected?.data.action === 'newTab' ? 'Initial URL (optional)' : selected?.data.action === 'dragDrop' ? 'Drop target CSS selector' : selected?.data.action === 'scroll' ? 'Scroll distance (px)' : 'Text to enter'}
                 {selected?.data.action === 'newTab'
                   ? <input type="url" placeholder="https://example.com" value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} />
-                  : <textarea value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} />}
+                  : selected?.data.action === 'scroll'
+                    ? <input type="number" min={1} max={5000} step={50} value={String(selected.data.config[secondaryField] ?? 600)} onChange={(event) => updateSelected(secondaryField, Number(event.target.value))} />
+                    : selected?.data.action === 'dragDrop'
+                      ? <input type="text" placeholder=".drop-target" value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} />
+                      : <textarea value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} />}
               </label>}
               {selected.data.action !== 'start' && (
                 <label className="toggle-row">
@@ -994,7 +1010,8 @@ export default function App() {
                   )}
                 </div>
               )}
-              {(selected.data.action === 'doubleClick' || selected.data.action === 'rightClick' || selected.data.action === 'hover') && <div className="hint">This action targets the first element matching the CSS selector. It is not automatically retried because it may trigger page-side effects.</div>}
+              {(selected.data.action === 'doubleClick' || selected.data.action === 'rightClick' || selected.data.action === 'hover' || selected.data.action === 'clearField' || selected.data.action === 'dragDrop' || selected.data.action === 'pressKey') && <div className="hint">This action can trigger page-side effects and is not automatically retried.</div>}
+              {selected.data.action === 'scroll' && <div className="hint">Scrolls the active page by the selected pixel distance. Positive and negative direction is handled automatically.</div>}
               {selected.data.action === 'waitForLoadState' && <div className="hint">Waits for the current page to reach the selected document/network load state. Network idle waits until requests settle.</div>}
               {(selected.data.action === 'reload' || selected.data.action === 'goBack' || selected.data.action === 'goForward') && <div className="hint">Uses the active browser tab and respects the action timeout configured below.</div>}
               {(selected.data.action === 'newTab' || selected.data.action === 'switchTab' || selected.data.action === 'closeTab') && <div className="hint">Use a unique tab name. New Tab creates it; Switch Tab and Close Tab target that same name.</div>}

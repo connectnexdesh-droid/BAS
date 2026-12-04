@@ -181,6 +181,37 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             emitLog(emit, 'success', 'Hovered over ' + selector, node.id);
             break;
           }
+          case 'clearField': {
+            const selector = text(node, 'selector').trim();
+            if (!selector) throw new Error('Clear Field requires a CSS selector.');
+            await page.locator(selector).first().fill('', { timeout: timeoutMs });
+            emitLog(emit, 'success', 'Cleared field ' + selector, node.id);
+            break;
+          }
+          case 'pressKey': {
+            const key = text(node, 'key').trim();
+            if (!key) throw new Error('Press Key requires a key name.');
+            await page.keyboard.press(key);
+            emitLog(emit, 'success', 'Pressed key ' + key + '.', node.id);
+            break;
+          }
+          case 'dragDrop': {
+            const sourceSelector = text(node, 'sourceSelector').trim();
+            const targetSelector = text(node, 'targetSelector').trim();
+            if (!sourceSelector || !targetSelector) throw new Error('Drag and Drop requires source and target CSS selectors.');
+            await page.locator(sourceSelector).first().dragTo(page.locator(targetSelector).first(), { timeout: timeoutMs });
+            emitLog(emit, 'success', 'Dragged ' + sourceSelector + ' to ' + targetSelector, node.id);
+            break;
+          }
+          case 'scroll': {
+            const direction = text(node, 'direction', 'down');
+            const distance = Math.max(1, Math.min(5000, number(node, 'distancePx', 600)));
+            const deltaX = direction === 'left' ? -distance : direction === 'right' ? distance : 0;
+            const deltaY = direction === 'up' ? -distance : direction === 'down' ? distance : 0;
+            await page.mouse.wheel(deltaX, deltaY);
+            emitLog(emit, 'success', 'Scrolled ' + direction + ' by ' + distance + ' px.', node.id);
+            break;
+          }
           case 'typeText': {
             const selector = text(node, 'selector').trim();
             if (!selector) throw new Error('Type Text requires a CSS selector.');

@@ -7,7 +7,7 @@ export const ACTION_TIMEOUT_MAX_MS = 120_000;
 export const ACTION_RETRY_MAX = 3;
 export const WORKFLOW_TIMEOUT_MAX_MS = 86_400_000;
 export const TIMED_ACTIONS: readonly ActionType[] = [
-  'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'click', 'doubleClick', 'rightClick', 'hover', 'typeText', 'selectOption', 'newTab', 'screenshot'
+  'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'dragDrop', 'typeText', 'selectOption', 'newTab', 'screenshot'
 ];
 export const RETRYABLE_ACTIONS: readonly ActionType[] = ['openUrl', 'waitForLoadState', 'typeText', 'selectOption', 'screenshot'];
 
@@ -22,6 +22,10 @@ const defaults: Record<ActionType, { label: string; config: Record<string, strin
   doubleClick: { label: 'Double Click Element', config: { selector: 'button' } },
   rightClick: { label: 'Right Click Element', config: { selector: 'button' } },
   hover: { label: 'Hover Element', config: { selector: 'button' } },
+  clearField: { label: 'Clear Field', config: { selector: 'input' } },
+  pressKey: { label: 'Press Key', config: { key: 'Enter' } },
+  dragDrop: { label: 'Drag and Drop', config: { sourceSelector: '[draggable="true"]', targetSelector: '.drop-target' } },
+  scroll: { label: 'Scroll Page', config: { direction: 'down', distancePx: 600 } },
   typeText: { label: 'Type Text', config: { selector: 'input', text: 'Hello world' } },
   selectOption: { label: 'Select Option', config: { selector: 'select', value: 'option-value' } },
   newTab: { label: 'New Tab', config: { tabName: 'tab2', url: '' } },
@@ -79,7 +83,7 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
 
   const ids = new Set<string>();
   let starts = 0;
-  const actions: ActionType[] = ['start', 'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'click', 'doubleClick', 'rightClick', 'hover', 'typeText', 'selectOption', 'newTab', 'switchTab', 'closeTab', 'wait', 'screenshot', 'log'];
+  const actions: ActionType[] = ['start', 'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'pressKey', 'dragDrop', 'scroll', 'typeText', 'selectOption', 'newTab', 'switchTab', 'closeTab', 'wait', 'screenshot', 'log'];
   for (const node of workflow.nodes) {
     if (!node || typeof node.id !== 'string' || !node.id.trim() || ids.has(node.id)) throw new Error('Node IDs must be present and unique.');
     ids.add(node.id);
@@ -103,6 +107,21 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
       const state = node.data.config.state;
       if (state !== undefined && state !== 'domcontentloaded' && state !== 'load' && state !== 'networkidle') {
         throw new Error('Wait for Load State must be domcontentloaded, load or networkidle on node ' + node.id + '.');
+      }
+    }
+
+    if (node.action === 'pressKey') {
+      const key = node.data.config.key;
+      if (typeof key !== 'string' || !key.trim()) throw new Error('Press Key requires a non-empty key value on node ' + node.id + '.');
+    }
+    if (node.action === 'scroll') {
+      const direction = node.data.config.direction;
+      const distance = node.data.config.distancePx;
+      if (direction !== 'up' && direction !== 'down' && direction !== 'left' && direction !== 'right') {
+        throw new Error('Scroll direction must be up, down, left or right on node ' + node.id + '.');
+      }
+      if (typeof distance !== 'number' || !Number.isInteger(distance) || distance < 1 || distance > 5000) {
+        throw new Error('Scroll distance must be an integer between 1 and 5000 pixels on node ' + node.id + '.');
       }
     }
 

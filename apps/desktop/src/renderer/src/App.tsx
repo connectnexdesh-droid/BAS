@@ -934,6 +934,20 @@ export default function App() {
                 <span>Bookmark this action</span>
                 <input type="checkbox" checked={selected.data.config.bookmarked === true} onChange={(event) => updateSelected('bookmarked', event.target.checked)} />
               </label>
+              {(selected.data.action === 'click' || selected.data.action === 'pressKey' || selected.data.action === 'selectOption') && <>
+                <label className="toggle-row">
+                  <span>Wait for navigation</span>
+                  <input type="checkbox" checked={selected.data.config.waitForNavigation === true} onChange={(event) => updateSelected('waitForNavigation', event.target.checked)} />
+                </label>
+                {selected.data.config.waitForNavigation === true && <label>Navigation wait condition
+                  <select value={String(selected.data.config.navigationWaitUntil ?? 'domcontentloaded')} onChange={(event) => updateSelected('navigationWaitUntil', event.target.value)}>
+                    <option value="domcontentloaded">DOM content loaded</option>
+                    <option value="load">Load</option>
+                    <option value="networkidle">Network idle</option>
+                  </select>
+                </label>}
+                <div className="hint">When enabled, this action waits for a full-page or same-document navigation and records the response status when available. It fails if no navigation occurs before the action timeout.</div>
+              </>}
               {configField && <label>{configField === 'url' ? 'Website URL' : configField === 'selector' ? 'CSS selector' : configField === 'sourceSelector' ? 'Source CSS selector' : configField === 'key' ? 'Key to press' : configField === 'direction' ? 'Scroll direction' : configField === 'tabName' ? 'Tab name' : configField === 'durationMs' ? 'Duration (ms)' : configField === 'state' ? 'Wait until' : 'Log message'}
                 {configField === 'message' ? <textarea value={String(selected.data.config[configField] ?? '')} onChange={(event) => updateSelected(configField, event.target.value)} />
                   : configField === 'state' ? <select value={String(selected.data.config.state ?? 'load')} onChange={(event) => updateSelected('state', event.target.value)}>

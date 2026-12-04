@@ -69,7 +69,8 @@
 - [x] Navigate backward/forward in the active tab history
 - [x] Wait for DOMContentLoaded, Load or Network Idle
 - [x] Validate load-state configuration and expose retry only for the idempotent wait action
-- [ ] Wait for navigation events initiated by clicks/forms and capture navigation responses
+- [x] Wait for navigation events initiated by Click, Press Key and Select Option actions; capture response URL/status or same-document navigation
+- [ ] Standalone wait-for-navigation trigger for popup and externally initiated navigation
 - [x] Click, Double Click, Right Click and Hover element actions
 - [x] Drag and Drop between source/target CSS selectors
 - [x] Clear Field and Press Key actions
@@ -84,7 +85,7 @@
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2H — Browser Actions:** add wait-for-navigation event handling, then expand click/input, scrolling, keyboard and frame/iframe actions.
+**Phase 2H — Browser Actions:** add a standalone wait-for-navigation trigger, then implement frame/iframe-aware selectors and native input modes.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.

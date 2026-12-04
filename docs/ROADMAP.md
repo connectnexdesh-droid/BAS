@@ -135,14 +135,15 @@ The current runner supports only a single sequential path and a small action set
 **Initial navigation actions implemented:** Reload, Back, Forward and configurable page load-state waiting, in addition to the existing Open URL action.
 
 - [x] Open URL, reload, back, forward and wait for DOMContentLoaded, Load or Network Idle.
-- [ ] Wait for navigation events initiated by browser interactions.
+- [x] Wait for navigation events initiated by Click, Press Key and Select Option actions; capture response URL/status or same-document navigation.
+- [ ] Add a standalone wait-for-navigation trigger for popup and externally initiated navigation.
 - [x] Click, double-click, right-click and hover.
 - [x] Drag/drop between CSS-selected source and target elements.
 - [x] Clear fields and press keyboard keys.
 - [x] Scroll the page up, down, left or right by a configurable distance.
 - Type text, clear fields, press keys and send special keys.
 - Native mouse and keyboard input modes where supported.
-- Scroll, select options and interact with checkboxes/radio controls.
+- Interact with checkboxes/radio controls.
 - Tabs, windows, frames and iframes.
 - File upload, download and file-dialog handling.
 - Browser dialogs, alerts and confirmations.

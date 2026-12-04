@@ -21,6 +21,36 @@ function number(node: WorkflowNodeDefinition, key: string, fallback: number): nu
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
+async function performWithNavigationWait(
+  page: Page,
+  node: WorkflowNodeDefinition,
+  timeoutMs: number,
+  emit: LogEmitter,
+  operation: () => Promise<unknown>
+): Promise<void> {
+  if (node.data.config.waitForNavigation !== true) {
+    await operation();
+    return;
+  }
+  const state = text(node, 'navigationWaitUntil', 'domcontentloaded');
+  if (state !== 'domcontentloaded' && state !== 'load' && state !== 'networkidle') {
+    throw new Error('Navigation wait condition must be domcontentloaded, load or networkidle.');
+  }
+  const navigation = page.waitForNavigation({
+    waitUntil: state as 'domcontentloaded' | 'load' | 'networkidle',
+    timeout: timeoutMs
+  });
+  try {
+    const [response] = await Promise.all([navigation, operation()]);
+    emitLog(emit, 'info', response
+      ? 'Navigation response captured: HTTP ' + response.status() + ' ' + response.url()
+      : 'Same-document navigation completed at ' + page.url(), node.id);
+  } catch (error) {
+    void navigation.catch(() => undefined);
+    throw error;
+  }
+}
+
 function isTransientError(error: unknown): boolean {
   if (error instanceof Error && error.name === 'TimeoutError') return true;
   const message = error instanceof Error ? error.message : String(error);
@@ -156,7 +186,8 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
           case 'click': {
             const selector = text(node, 'selector').trim();
             if (!selector) throw new Error('Click Element requires a CSS selector.');
-            await page.locator(selector).first().click({ timeout: timeoutMs });
+            await performWithNavigationWait(page, node, timeoutMs, emit,
+              () => page.locator(selector).first().click({ timeout: timeoutMs }));
             emitLog(emit, 'success', 'Clicked ' + selector, node.id);
             break;
           }
@@ -191,7 +222,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
           case 'pressKey': {
             const key = text(node, 'key').trim();
             if (!key) throw new Error('Press Key requires a key name.');
-            await page.keyboard.press(key);
+            await performWithNavigationWait(page, node, timeoutMs, emit, () => page.keyboard.press(key));
             emitLog(emit, 'success', 'Pressed key ' + key + '.', node.id);
             break;
           }
@@ -223,7 +254,8 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             const selector = text(node, 'selector').trim();
             if (!selector) throw new Error('Select Option requires a CSS selector.');
             const value = text(node, 'value');
-            await page.locator(selector).first().selectOption(value, { timeout: timeoutMs });
+            await performWithNavigationWait(page, node, timeoutMs, emit,
+              () => page.locator(selector).first().selectOption(value, { timeout: timeoutMs }));
             emitLog(emit, 'success', 'Selected option in ' + selector, node.id);
             break;
           }

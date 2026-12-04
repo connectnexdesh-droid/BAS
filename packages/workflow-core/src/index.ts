@@ -7,7 +7,7 @@ export const ACTION_TIMEOUT_MAX_MS = 120_000;
 export const ACTION_RETRY_MAX = 3;
 export const WORKFLOW_TIMEOUT_MAX_MS = 86_400_000;
 export const TIMED_ACTIONS: readonly ActionType[] = [
-  'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'dragDrop', 'typeText', 'selectOption', 'newTab', 'screenshot'
+  'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'pressKey', 'dragDrop', 'typeText', 'selectOption', 'newTab', 'screenshot'
 ];
 export const RETRYABLE_ACTIONS: readonly ActionType[] = ['openUrl', 'waitForLoadState', 'typeText', 'selectOption', 'screenshot'];
 
@@ -18,16 +18,16 @@ const defaults: Record<ActionType, { label: string; config: Record<string, strin
   goBack: { label: 'Go Back', config: {} },
   goForward: { label: 'Go Forward', config: {} },
   waitForLoadState: { label: 'Wait for Load State', config: { state: 'load' } },
-  click: { label: 'Click Element', config: { selector: 'button' } },
+  click: { label: 'Click Element', config: { selector: 'button', waitForNavigation: false, navigationWaitUntil: 'domcontentloaded' } },
   doubleClick: { label: 'Double Click Element', config: { selector: 'button' } },
   rightClick: { label: 'Right Click Element', config: { selector: 'button' } },
   hover: { label: 'Hover Element', config: { selector: 'button' } },
   clearField: { label: 'Clear Field', config: { selector: 'input' } },
-  pressKey: { label: 'Press Key', config: { key: 'Enter' } },
+  pressKey: { label: 'Press Key', config: { key: 'Enter', waitForNavigation: false, navigationWaitUntil: 'domcontentloaded' } },
   dragDrop: { label: 'Drag and Drop', config: { sourceSelector: '[draggable="true"]', targetSelector: '.drop-target' } },
   scroll: { label: 'Scroll Page', config: { direction: 'down', distancePx: 600 } },
   typeText: { label: 'Type Text', config: { selector: 'input', text: 'Hello world' } },
-  selectOption: { label: 'Select Option', config: { selector: 'select', value: 'option-value' } },
+  selectOption: { label: 'Select Option', config: { selector: 'select', value: 'option-value', waitForNavigation: false, navigationWaitUntil: 'domcontentloaded' } },
   newTab: { label: 'New Tab', config: { tabName: 'tab2', url: '' } },
   switchTab: { label: 'Switch Tab', config: { tabName: 'main' } },
   closeTab: { label: 'Close Tab', config: { tabName: 'tab2' } },
@@ -107,6 +107,16 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
       const state = node.data.config.state;
       if (state !== undefined && state !== 'domcontentloaded' && state !== 'load' && state !== 'networkidle') {
         throw new Error('Wait for Load State must be domcontentloaded, load or networkidle on node ' + node.id + '.');
+      }
+    }
+    if (node.action === 'click' || node.action === 'pressKey' || node.action === 'selectOption') {
+      const waitForNavigation = node.data.config.waitForNavigation;
+      if (waitForNavigation !== undefined && typeof waitForNavigation !== 'boolean') {
+        throw new Error('Wait for Navigation must be a boolean on node ' + node.id + '.');
+      }
+      const navigationWaitUntil = node.data.config.navigationWaitUntil;
+      if (navigationWaitUntil !== undefined && navigationWaitUntil !== 'domcontentloaded' && navigationWaitUntil !== 'load' && navigationWaitUntil !== 'networkidle') {
+        throw new Error('Navigation wait condition must be domcontentloaded, load or networkidle on node ' + node.id + '.');
       }
     }
 

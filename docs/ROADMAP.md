@@ -115,7 +115,8 @@ The current runner supports only a single sequential path and a small action set
 - [x] Disable/enable individual actions; disabled actions are logged and skipped by the runtime.
 - [ ] Copy/paste actions and support clipboard shortcuts.
 - [x] Run the workflow from any selected action, skipping earlier actions while retaining the full workflow definition.
-- [ ] Run only the current action and restart execution state.
+- [x] Run only the selected action without changing the saved scenario.
+- [ ] Restart execution state from a selected action and preserve step history.
 - Group actions, add comments, bookmarks and searchable action names.
 - Toolbox grouped by Browser, Logic, Variables, Resources, HTTP, Database, Email, Files and Modules.
 - Function Manager and reusable function calls.

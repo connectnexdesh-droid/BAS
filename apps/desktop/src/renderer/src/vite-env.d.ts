@@ -21,7 +21,7 @@ declare global {
         onAction(callback: (action: RecordedAction) => void): () => void;
       };
       automation: {
-        start(workflow: WorkflowDefinition, target?: ExecutionTarget, startAtNodeId?: string): Promise<{ runId: string }>;
+        start(workflow: WorkflowDefinition, target?: ExecutionTarget, startAtNodeId?: string, endAtNodeId?: string): Promise<{ runId: string }>;
         pause(runId: string): Promise<ExecutionState>;
         resume(runId: string): Promise<ExecutionState>;
         step(runId: string): Promise<ExecutionState>;

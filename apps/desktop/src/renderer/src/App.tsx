@@ -397,14 +397,16 @@ export default function App() {
     }
   };
 
-  const run = async (startAtNodeId?: string) => {
+  const run = async (startAtNodeId?: string, endAtNodeId?: string) => {
     if (running || recording || recordingBusy) return;
     setLogs([]);
     setRunning(true);
     setPaused(false);
-    setStatus(startAtNodeId ? 'Starting from the selected action...' : 'Starting ' + target + ' runtime...');
+    setStatus(startAtNodeId && endAtNodeId === startAtNodeId
+      ? 'Running the selected action only...'
+      : startAtNodeId ? 'Starting from the selected action...' : 'Starting ' + target + ' runtime...');
     try {
-      const started = await window.bas.automation.start(currentWorkflow(), target, startAtNodeId);
+      const started = await window.bas.automation.start(currentWorkflow(), target, startAtNodeId, endAtNodeId);
       if (completedRunIdsRef.current.has(started.runId)) return;
       runIdRef.current = started.runId;
       setRunning(true);
@@ -558,6 +560,7 @@ export default function App() {
                       </button>
                       <div className="scenario-controls">
                         <button title="Run from here" aria-label={'Run workflow from ' + node.data.label} disabled={running || recording || recordingBusy} onClick={() => void run(node.id)}><Play size={13} /></button>
+                        <button title="Run only this action" aria-label={'Run only ' + node.data.label} disabled={running || recording || recordingBusy || node.data.action === 'start'} onClick={() => void run(node.id, node.id)}><StepForward size={13} /></button>
                         <button title="Move up" aria-label={'Move ' + node.data.label + ' up'} disabled={index <= 1} onClick={() => moveScenarioNode(node.id, -1)}><ChevronUp size={14} /></button>
                         <button title="Move down" aria-label={'Move ' + node.data.label + ' down'} disabled={index === 0 || index >= scenarioNodes.length - 1} onClick={() => moveScenarioNode(node.id, 1)}><ChevronDown size={14} /></button>
                         <button title="Duplicate action" aria-label={'Duplicate ' + node.data.label} disabled={index === 0} onClick={() => duplicateScenarioNode(node.id)}><Copy size={13} /></button>

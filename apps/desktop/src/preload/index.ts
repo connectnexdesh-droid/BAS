@@ -31,8 +31,8 @@ const api = {
     }
   },
   automation: {
-    start: (workflow: WorkflowDefinition, target: ExecutionTarget = 'local', startAtNodeId?: string): Promise<{ runId: string }> =>
-      ipcRenderer.invoke('automation:start', workflow, target, startAtNodeId),
+    start: (workflow: WorkflowDefinition, target: ExecutionTarget = 'local', startAtNodeId?: string, endAtNodeId?: string): Promise<{ runId: string }> =>
+      ipcRenderer.invoke('automation:start', workflow, target, startAtNodeId, endAtNodeId),
     pause: (runId: string): Promise<ExecutionState> => ipcRenderer.invoke('automation:pause', runId),
     resume: (runId: string): Promise<ExecutionState> => ipcRenderer.invoke('automation:resume', runId),
     step: (runId: string): Promise<ExecutionState> => ipcRenderer.invoke('automation:step', runId),

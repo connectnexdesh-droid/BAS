@@ -52,7 +52,8 @@
 - [x] Enable/disable actions; disabled steps are skipped and logged
 - [ ] Copy/paste actions and keyboard shortcuts
 - [x] Run from a selected action; earlier actions are skipped without modifying the saved workflow
-- [ ] Run only the current action and restart execution state
+- [x] Run only the selected action without modifying the saved workflow
+- [ ] Restart execution state from a selected action and preserve step history
 
 ## Current limitations
 - Failure handling currently supports Stop or Continue; branch-based Try/Catch/Finally and custom recovery handlers are not implemented.

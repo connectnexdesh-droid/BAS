@@ -22,7 +22,8 @@ export class WorkflowRunner {
     target: ExecutionTarget,
     emit: LogEmitter,
     control: ExecutionControl = new ExecutionControl(),
-    startAtNodeId?: string
+    startAtNodeId?: string,
+    endAtNodeId?: string
   ): Promise<ExecutionResult> {
     const startedAt = new Date().toISOString();
     const runId = control.runId;
@@ -30,15 +31,20 @@ export class WorkflowRunner {
       validateWorkflow(workflow);
       const orderedNodes = getExecutionOrder(workflow);
       const startIndex = startAtNodeId ? orderedNodes.findIndex((node) => node.id === startAtNodeId) : 0;
+      const endIndex = endAtNodeId ? orderedNodes.findIndex((node) => node.id === endAtNodeId) : orderedNodes.length - 1;
       if (startIndex < 0) throw new Error('The selected start action is not part of this workflow.');
-      const runNodes = orderedNodes.slice(startIndex);
+      if (endIndex < 0) throw new Error('The selected end action is not part of this workflow.');
+      if (endIndex < startIndex) throw new Error('The selected end action must not come before the selected start action.');
+      const runNodes = orderedNodes.slice(startIndex, endIndex + 1);
       control.start(workflow.execution?.timeoutMs ?? 0);
-      if (startIndex > 0) {
+      if (startIndex > 0 || endIndex < orderedNodes.length - 1) {
+        const skippedBefore = startIndex;
+        const skippedAfter = orderedNodes.length - endIndex - 1;
         emit({
           id: runId + '-partial-start',
           timestamp: new Date().toISOString(),
           level: 'info',
-          message: 'Starting from "' + runNodes[0].data.label + '". Skipping ' + startIndex + ' earlier action(s).'
+          message: 'Running ' + runNodes.length + ' selected action(s) from "' + runNodes[0].data.label + '" to "' + runNodes[runNodes.length - 1].data.label + '". Skipping ' + skippedBefore + ' before and ' + skippedAfter + ' after.'
         });
       }
       const result = await this.adapters[target].run(runNodes, emit, control, workflow.execution ?? {});

@@ -3,7 +3,7 @@ import { ReactFlow,
   addEdge, Background, BackgroundVariant, Controls, MiniMap, MarkerType,
   useEdgesState, useNodesState, type Connection, type Edge, type Node
 } from '@xyflow/react';
-import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, PanelTopClose, ChevronUp, ChevronDown, ChevronRight, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2, Bookmark, Search } from 'lucide-react';
+import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, ArrowLeft, ArrowRight, RefreshCw, PanelTopClose, ChevronUp, ChevronDown, ChevronRight, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2, Bookmark, Search } from 'lucide-react';
 import {
   ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, ACTION_TIMEOUT_MAX_MS, ACTION_TIMEOUT_MIN_MS,
   RETRYABLE_ACTIONS, TIMED_ACTIONS, WORKFLOW_TIMEOUT_MAX_MS,
@@ -53,6 +53,10 @@ function toWorkflow(name: string, nodes: CanvasNode[], edges: Edge[], base: Work
 const actionButtons: { action: ActionType; label: string; icon: typeof Play }[] = [
   { action: 'start', label: 'Start', icon: Play },
   { action: 'openUrl', label: 'Open URL', icon: Globe },
+  { action: 'reload', label: 'Reload Page', icon: RefreshCw },
+  { action: 'goBack', label: 'Go Back', icon: ArrowLeft },
+  { action: 'goForward', label: 'Go Forward', icon: ArrowRight },
+  { action: 'waitForLoadState', label: 'Wait for Load State', icon: Timer },
   { action: 'click', label: 'Click Element', icon: MousePointer2 },
   { action: 'typeText', label: 'Type Text', icon: Type },
   { action: 'selectOption', label: 'Select Option', icon: ListChecks },
@@ -659,6 +663,7 @@ export default function App() {
     : selected?.data.action === 'selectOption' ? 'selector'
     : selected?.data.action === 'newTab' || selected?.data.action === 'switchTab' || selected?.data.action === 'closeTab' ? 'tabName'
     : selected?.data.action === 'wait' ? 'durationMs'
+    : selected?.data.action === 'waitForLoadState' ? 'state'
     : selected?.data.action === 'log' ? 'message' : null;
   const secondaryField = selected?.data.action === 'typeText' ? 'text'
     : selected?.data.action === 'selectOption' ? 'value'
@@ -917,8 +922,13 @@ export default function App() {
                 <span>Bookmark this action</span>
                 <input type="checkbox" checked={selected.data.config.bookmarked === true} onChange={(event) => updateSelected('bookmarked', event.target.checked)} />
               </label>
-              {configField && <label>{configField === 'url' ? 'Website URL' : configField === 'selector' ? 'CSS selector' : configField === 'tabName' ? 'Tab name' : configField === 'durationMs' ? 'Duration (ms)' : 'Log message'}
+              {configField && <label>{configField === 'url' ? 'Website URL' : configField === 'selector' ? 'CSS selector' : configField === 'tabName' ? 'Tab name' : configField === 'durationMs' ? 'Duration (ms)' : configField === 'state' ? 'Wait until' : 'Log message'}
                 {configField === 'message' ? <textarea value={String(selected.data.config[configField] ?? '')} onChange={(event) => updateSelected(configField, event.target.value)} />
+                  : configField === 'state' ? <select value={String(selected.data.config.state ?? 'load')} onChange={(event) => updateSelected('state', event.target.value)}>
+                    <option value="domcontentloaded">DOM content loaded</option>
+                    <option value="load">Load</option>
+                    <option value="networkidle">Network idle</option>
+                  </select>
                   : configField === 'selector' ? <div className="selector-field-row">
                     <input type="text" value={String(selected.data.config[configField] ?? '')} onChange={(event) => updateSelected(configField, event.target.value)} />
                     <button type="button" className="pick-selector-button" onClick={() => void pickSelector()} disabled={!recording || recordingBusy}>Pick</button>
@@ -981,6 +991,8 @@ export default function App() {
                   )}
                 </div>
               )}
+              {selected.data.action === 'waitForLoadState' && <div className="hint">Waits for the current page to reach the selected document/network load state. Network idle waits until requests settle.</div>}
+              {(selected.data.action === 'reload' || selected.data.action === 'goBack' || selected.data.action === 'goForward') && <div className="hint">Uses the active browser tab and respects the action timeout configured below.</div>}
               {(selected.data.action === 'newTab' || selected.data.action === 'switchTab' || selected.data.action === 'closeTab') && <div className="hint">Use a unique tab name. New Tab creates it; Switch Tab and Close Tab target that same name.</div>}
               {selected.data.action === 'screenshot' && <div className="hint">Full-page PNG will be saved in your Windows Pictures/BAS Studio folder.</div>}
               {selected.data.action === 'start' && <div className="hint">Connect Start to the first action in your workflow.</div>}

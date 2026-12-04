@@ -7,13 +7,17 @@ export const ACTION_TIMEOUT_MAX_MS = 120_000;
 export const ACTION_RETRY_MAX = 3;
 export const WORKFLOW_TIMEOUT_MAX_MS = 86_400_000;
 export const TIMED_ACTIONS: readonly ActionType[] = [
-  'openUrl', 'click', 'typeText', 'selectOption', 'newTab', 'screenshot'
+  'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'click', 'typeText', 'selectOption', 'newTab', 'screenshot'
 ];
-export const RETRYABLE_ACTIONS: readonly ActionType[] = ['openUrl', 'typeText', 'selectOption', 'screenshot'];
+export const RETRYABLE_ACTIONS: readonly ActionType[] = ['openUrl', 'waitForLoadState', 'typeText', 'selectOption', 'screenshot'];
 
 const defaults: Record<ActionType, { label: string; config: Record<string, string | number | boolean> }> = {
   start: { label: 'Start', config: {} },
   openUrl: { label: 'Open URL', config: { url: 'https://example.com' } },
+  reload: { label: 'Reload Page', config: {} },
+  goBack: { label: 'Go Back', config: {} },
+  goForward: { label: 'Go Forward', config: {} },
+  waitForLoadState: { label: 'Wait for Load State', config: { state: 'load' } },
   click: { label: 'Click Element', config: { selector: 'button' } },
   typeText: { label: 'Type Text', config: { selector: 'input', text: 'Hello world' } },
   selectOption: { label: 'Select Option', config: { selector: 'select', value: 'option-value' } },
@@ -72,7 +76,7 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
 
   const ids = new Set<string>();
   let starts = 0;
-  const actions: ActionType[] = ['start', 'openUrl', 'click', 'typeText', 'selectOption', 'newTab', 'switchTab', 'closeTab', 'wait', 'screenshot', 'log'];
+  const actions: ActionType[] = ['start', 'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'click', 'typeText', 'selectOption', 'newTab', 'switchTab', 'closeTab', 'wait', 'screenshot', 'log'];
   for (const node of workflow.nodes) {
     if (!node || typeof node.id !== 'string' || !node.id.trim() || ids.has(node.id)) throw new Error('Node IDs must be present and unique.');
     ids.add(node.id);
@@ -92,6 +96,13 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
         throw new Error('Config value "' + key + '" must be a finite number.');
       }
     }
+    if (node.action === 'waitForLoadState') {
+      const state = node.data.config.state;
+      if (state !== undefined && state !== 'domcontentloaded' && state !== 'load' && state !== 'networkidle') {
+        throw new Error('Wait for Load State must be domcontentloaded, load or networkidle on node ' + node.id + '.');
+      }
+    }
+
     const comment = node.data.config.comment;
     if (comment !== undefined && typeof comment !== 'string') {
       throw new Error('Action comment must be text on node ' + node.id + '.');

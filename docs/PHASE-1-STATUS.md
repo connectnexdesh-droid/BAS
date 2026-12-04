@@ -64,6 +64,13 @@
 - [x] Run only the selected action without modifying the saved workflow
 - [ ] Restart execution state from a selected action and preserve step history
 
+## Phase 2H — Browser navigation actions
+- [x] Reload the active page with a configurable action timeout
+- [x] Navigate backward/forward in the active tab history
+- [x] Wait for DOMContentLoaded, Load or Network Idle
+- [x] Validate load-state configuration and expose retry only for the idempotent wait action
+- [ ] Wait for navigation events initiated by clicks/forms and capture navigation responses
+
 ## Current limitations
 - Failure handling currently supports Stop or Continue; branch-based Try/Catch/Finally and custom recovery handlers are not implemented.
 - The workflow runner supports only a single sequential path.
@@ -72,7 +79,7 @@
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2G — Scenario Editor:** add action-group nesting, reusable group templates and richer group-level controls.
+**Phase 2H — Browser Actions:** add wait-for-navigation event handling, then expand click/input, scrolling, keyboard and frame/iframe actions.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.

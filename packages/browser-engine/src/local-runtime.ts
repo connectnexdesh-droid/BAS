@@ -118,6 +118,32 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
           case 'start':
             emitLog(emit, 'success', 'Workflow started.', node.id);
             break;
+          case 'reload': {
+            await page.reload({ waitUntil: 'domcontentloaded', timeout: timeoutMs });
+            emitLog(emit, 'success', 'Reloaded the current page.', node.id);
+            break;
+          }
+          case 'goBack': {
+            const response = await page.goBack({ waitUntil: 'domcontentloaded', timeout: timeoutMs });
+            if (!response) throw new Error('No previous page exists in this tab history.');
+            emitLog(emit, 'success', 'Navigated back to the previous page.', node.id);
+            break;
+          }
+          case 'goForward': {
+            const response = await page.goForward({ waitUntil: 'domcontentloaded', timeout: timeoutMs });
+            if (!response) throw new Error('No next page exists in this tab history.');
+            emitLog(emit, 'success', 'Navigated forward in this tab history.', node.id);
+            break;
+          }
+          case 'waitForLoadState': {
+            const state = text(node, 'state', 'load');
+            if (state !== 'domcontentloaded' && state !== 'load' && state !== 'networkidle') {
+              throw new Error('Wait for Load State must be domcontentloaded, load or networkidle.');
+            }
+            await page.waitForLoadState(state as 'domcontentloaded' | 'load' | 'networkidle', { timeout: timeoutMs });
+            emitLog(emit, 'success', 'Page reached the "' + state + '" load state.', node.id);
+            break;
+          }
           case 'openUrl': {
             const url = text(node, 'url').trim();
             let parsedUrl: URL;

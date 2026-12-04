@@ -171,17 +171,19 @@ The current runner supports only a single sequential path and a small action set
 
 ### Phase 2I — Control flow, variables and expressions
 
-- If / Else and Switch.
-- For, For Each and While loops.
-- Break, Continue and nested loops.
-- Try / Catch / Finally and error routing.
-- Local variables and global variables.
-- Set/Get variable, variable groups and typed values.
-- Visual expression builder.
-- String, number, date, array and object helpers.
-- Regular expressions, XPath helpers and Spintax.
-- Custom JavaScript execution in a permissioned, documented runtime context.
-- Reusable functions, parameters, return values and sub-workflows.
+- [ ] If / Else and Switch.
+- [ ] For, For Each and While loops.
+- [ ] Break, Continue and nested loops.
+- [ ] Try / Catch / Finally and error routing.
+- [x] Workflow-scoped typed variables (string, number, boolean) with initial values and validation.
+- [x] Set Variable action with literal or expression-based assignment.
+- [x] Safe expression parser for arithmetic, comparison and boolean operators; no eval or arbitrary JavaScript.
+- [x] Dynamic interpolation in text fields and logs using `{{variableName}}` or `{{expression}}`.
+- [ ] Local/global scopes, variable groups and a visual expression builder.
+- [ ] String, number, date, array and object helper library.
+- [ ] Regular expressions, XPath helpers and Spintax.
+- [ ] Permissioned custom JavaScript execution with a documented runtime context.
+- [ ] Reusable functions, parameters, return values and sub-workflows.
 
 **Exit criteria:** the workflow engine supports real branching, loops and reusable logic; it no longer rejects non-linear workflows.
 

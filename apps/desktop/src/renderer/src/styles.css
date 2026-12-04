@@ -205,3 +205,19 @@ footer span:first-child { color: #66cba6; }
   .scenario-group-controls { width:100%; }
   .scenario-group-controls button { flex:1; justify-content:center; }
 }
+
+
+/* Phase 2I: typed workflow variables */
+.inspector { overflow-y:auto; }
+.variable-add, .inline-add-variable { display:inline-flex; align-items:center; justify-content:center; gap:6px; border:1px solid #3b5b88; border-radius:5px; color:#d4e4ff; background:#1a3151; font-size:9px; }
+.variable-add { min-height:31px; padding:0 10px; }
+.variable-add:hover:not(:disabled), .inline-add-variable:hover { border-color:#6d98dd; background:#24436c; }
+.variable-add:disabled { opacity:.45; cursor:not-allowed; }
+.variable-card { display:flex; flex-direction:column; gap:9px; padding:10px; border:1px solid #2b405e; border-radius:6px; background:#111e32; }
+.variable-row { display:flex; align-items:center; gap:6px; }
+.variable-row input { min-width:0; flex:1; }
+.variable-row select { width:94px; flex:0 0 94px; }
+.variable-row button { width:31px; height:31px; flex:0 0 31px; display:grid; place-items:center; border:1px solid #60404a; border-radius:5px; color:#f0a3aa; background:#30202b; }
+.variable-row button:disabled { opacity:.4; cursor:not-allowed; }
+.inline-add-variable { min-height:24px; margin-left:5px; padding:0 7px; }
+.variable-card label { display:flex; flex-direction:column; gap:6px; color:#9caec6; font-size:9px; }

@@ -3,13 +3,13 @@ import { ReactFlow,
   addEdge, Background, BackgroundVariant, Controls, MiniMap, MarkerType,
   useEdgesState, useNodesState, type Connection, type Edge, type Node
 } from '@xyflow/react';
-import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, Eye, Upload, Download, MousePointer2, MousePointerClick, Hand, Eraser, Keyboard, Move, ArrowDownUp, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, ArrowLeft, ArrowRight, RefreshCw, PanelTopClose, ChevronUp, ChevronDown, ChevronRight, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2, Bookmark, Search } from 'lucide-react';
+import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, Eye, Upload, Download, MousePointer2, MousePointerClick, Hand, Eraser, Keyboard, Move, ArrowDownUp, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, ArrowLeft, ArrowRight, RefreshCw, PanelTopClose, ChevronUp, ChevronDown, ChevronRight, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2, Bookmark, Search, Braces } from 'lucide-react';
 import {
   ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, ACTION_TIMEOUT_MAX_MS, ACTION_TIMEOUT_MIN_MS,
   RETRYABLE_ACTIONS, TIMED_ACTIONS, WORKFLOW_TIMEOUT_MAX_MS,
-  createDefaultWorkflow, createWorkflowNode, getExecutionOrder,
+  createDefaultWorkflow, createId, createWorkflowNode, getExecutionOrder,
   type ActionType, type ExecutionTarget, type RuntimeLog,
-  type WorkflowDefinition, type WorkflowExecutionSettings, type WorkflowNodeDefinition, type RecordedAction, type RecorderTab
+  type WorkflowDefinition, type WorkflowExecutionSettings, type WorkflowNodeDefinition, type WorkflowVariableDefinition, type RecordedAction, type RecorderTab
 } from '@bas/workflow-core';
 
 interface CanvasData extends Record<string, unknown> {
@@ -81,6 +81,7 @@ const actionButtons: { action: ActionType; label: string; icon: typeof Play }[] 
   { action: 'closeTab', label: 'Close Tab', icon: PanelTopClose },
   { action: 'wait', label: 'Wait', icon: Timer },
   { action: 'screenshot', label: 'Screenshot', icon: Camera },
+  { action: 'setVariable', label: 'Set Variable', icon: Braces },
   { action: 'log', label: 'Log', icon: Terminal }
 ];
 
@@ -466,6 +467,32 @@ export default function App() {
     }));
   };
 
+  const addWorkflowVariable = () => {
+    const existing = new Set((base.variables ?? []).map((variable) => variable.name));
+    let suffix = 1;
+    while (existing.has('variable' + suffix)) suffix += 1;
+    const variable: WorkflowVariableDefinition = {
+      id: createId('variable'), name: 'variable' + suffix, type: 'string', initialValue: ''
+    };
+    setBase((current) => ({ ...current, variables: [...(current.variables ?? []), variable] }));
+    setStatus('Workflow variable added.');
+  };
+
+  const updateWorkflowVariable = (id: string, patch: Partial<WorkflowVariableDefinition>) => {
+    setBase((current) => ({
+      ...current,
+      variables: (current.variables ?? []).map((variable) => variable.id === id ? { ...variable, ...patch } : variable)
+    }));
+  };
+
+  const removeWorkflowVariable = (id: string) => {
+    setBase((current) => ({
+      ...current,
+      variables: (current.variables ?? []).filter((variable) => variable.id !== id)
+    }));
+    setStatus('Workflow variable removed.');
+  };
+
   const appendRecordedActions = (actions: RecordedAction[]) => {
     if (actions.length === 0) return;
     let order: WorkflowNodeDefinition[];
@@ -713,6 +740,8 @@ export default function App() {
     : selected?.data.action === 'waitForPopup' ? 'state'
     : selected?.data.action === 'uploadFile' ? 'filePath'
     : selected?.data.action === 'downloadFile' ? 'savePath' : null;
+  const selectedVariableName = selected?.data.action === 'setVariable' ? String(selected.data.config.variableName ?? '') : '';
+  const selectedVariable = (base.variables ?? []).find((variable) => variable.name === selectedVariableName);
   const supportsTimeout = selected ? TIMED_ACTIONS.includes(selected.data.action) : false;
   const supportsRetries = selected ? RETRYABLE_ACTIONS.includes(selected.data.action) : false;
 
@@ -953,6 +982,29 @@ export default function App() {
                 </select>
               </label>
               <div className="hint">Set timeout to 0 for no workflow deadline. A deadline closes the active browser context. Failure policy applies after safe retries are exhausted; individual actions can override it.</div>
+              <div className="properties-section-title">WORKFLOW VARIABLES</div>
+              <div className="hint">Create typed values once and reuse them throughout the workflow. In text fields use {{variableName}} or {{expression}}, for example {{price * quantity}}.</div>
+              <button type="button" className="variable-add" disabled={running} onClick={addWorkflowVariable}><Plus size={13} /> Add variable</button>
+              {(base.variables ?? []).map((variable) => (
+                <div className="variable-card" key={variable.id}>
+                  <div className="variable-row">
+                    <input aria-label="Variable name" disabled={running} value={variable.name} onChange={(event) => updateWorkflowVariable(variable.id, { name: event.target.value })} />
+                    <select aria-label="Variable type" disabled={running} value={variable.type} onChange={(event) => {
+                      const type = event.target.value as WorkflowVariableDefinition['type'];
+                      updateWorkflowVariable(variable.id, { type, initialValue: type === 'number' ? 0 : type === 'boolean' ? false : '' });
+                    }}>
+                      <option value="string">String</option><option value="number">Number</option><option value="boolean">Boolean</option>
+                    </select>
+                    <button type="button" aria-label={'Remove variable ' + variable.name} disabled={running} onClick={() => removeWorkflowVariable(variable.id)}><Trash2 size={13} /></button>
+                  </div>
+                  <label>Initial value
+                    {variable.type === 'boolean'
+                      ? <select disabled={running} value={String(variable.initialValue)} onChange={(event) => updateWorkflowVariable(variable.id, { initialValue: event.target.value === 'true' })}><option value="true">True</option><option value="false">False</option></select>
+                      : <input disabled={running} type={variable.type === 'number' ? 'number' : 'text'} step={variable.type === 'number' ? 'any' : undefined} value={String(variable.initialValue)} onChange={(event) => updateWorkflowVariable(variable.id, { initialValue: variable.type === 'number' ? Number(event.target.value) : event.target.value })} />}
+                  </label>
+                </div>
+              ))}
+              {(base.variables ?? []).length === 0 && <div className="field-hint">No variables created yet.</div>}
             </div>
           ) : (
             <div className="properties">
@@ -967,6 +1019,41 @@ export default function App() {
                 <span>Bookmark this action</span>
                 <input type="checkbox" checked={selected.data.config.bookmarked === true} onChange={(event) => updateSelected('bookmarked', event.target.checked)} />
               </label>
+              {selected.data.action !== 'setVariable' && <div className="hint">Dynamic text is supported in text fields: use {{variableName}} or {{expression}}. Expressions support arithmetic, comparisons and boolean operators; they do not execute JavaScript.</div>}
+              {selected.data.action === 'setVariable' && <>
+                <label>Variable to update
+                  <select value={String(selected.data.config.variableName ?? '')} onChange={(event) => {
+                    const variable = (base.variables ?? []).find((item) => item.name === event.target.value);
+                    updateSelected('variableName', event.target.value);
+                    if (variable) updateSelected('value', variable.initialValue);
+                  }}>
+                    <option value="">Choose a variable</option>
+                    {(base.variables ?? []).map((variable) => <option key={variable.id} value={variable.name}>{variable.name} · {variable.type}</option>)}
+                  </select>
+                </label>
+                {(base.variables ?? []).length === 0 && <div className="hint">Create a workflow variable before configuring this action. <button type="button" className="inline-add-variable" onClick={addWorkflowVariable}><Plus size={12} /> Add variable</button></div>}
+                <label>Value source
+                  <select value={String(selected.data.config.valueMode ?? 'literal')} onChange={(event) => updateSelected('valueMode', event.target.value)}>
+                    <option value="literal">Literal value</option><option value="expression">Expression</option>
+                  </select>
+                </label>
+                {selected.data.config.valueMode === 'expression'
+                  ? <label>Expression
+                    <textarea rows={3} spellCheck={false} placeholder="price * quantity + tax" value={String(selected.data.config.expression ?? '')} onChange={(event) => updateSelected('expression', event.target.value)} />
+                  </label>
+                  : selectedVariable?.type === 'number'
+                    ? <label>Number value
+                      <input type="number" step="any" value={String(selected.data.config.value ?? selectedVariable.initialValue)} onChange={(event) => updateSelected('value', Number(event.target.value))} />
+                    </label>
+                    : selectedVariable?.type === 'boolean'
+                      ? <label>Boolean value
+                        <select value={String(selected.data.config.value ?? selectedVariable.initialValue)} onChange={(event) => updateSelected('value', event.target.value === 'true')}><option value="true">True</option><option value="false">False</option></select>
+                      </label>
+                      : selectedVariable && <label>Text value
+                        <input type="text" value={String(selected.data.config.value ?? '')} onChange={(event) => updateSelected('value', event.target.value)} />
+                      </label>}
+                <div className="hint">Use variables by name, e.g. <code>price * quantity</code>. Supported operators: +, -, *, /, %, comparisons, &&, || and !. No arbitrary JavaScript or function calls are evaluated.</div>
+              </>}
               {selected.data.action === 'listenForDialog' && <>
                 <label>Dialog type
                   <select value={String(selected.data.config.dialogType ?? 'any')} onChange={(event) => updateSelected('dialogType', event.target.value)}>

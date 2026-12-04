@@ -13,6 +13,9 @@ BAS Studio is a Windows-first browser automation development environment for rec
 - Collapsible action groups with group-level run and enable/disable controls
 - Action palette, node configuration inspector, and execution console
 - Versioned workflow schema, validation, and deterministic sequential execution ordering
+- Workflow-scoped typed variables (string, number, boolean) with a visual manager and Set Variable action
+- Safe expression evaluator for arithmetic, comparisons and boolean logic; no eval or arbitrary JavaScript execution
+- Dynamic text interpolation in action fields and logs using `{{variableName}}` or `{{expression}}`
 - Workflow JSON save/load using native Windows dialogs
 - Local Chromium automation using Playwright
 - Visible browser recorder for navigation, clicks, text fields and single-select controls
@@ -63,11 +66,11 @@ The NSIS installer is generated in apps/desktop/release.
 
 ## Supported workflow actions
 
-Start, Open URL, Click Element, Type Text, Select Option, New Tab, Switch Tab, Close Tab, Wait, Screenshot, and Log.
+Start, Open URL, Click Element, Type Text, Select Option, New Tab, Switch Tab, Close Tab, Wait, Screenshot, Set Variable, and Log.
 
 Phase 0 product realignment: persistent browser profiles, profile CRUD, per-profile proxy settings and proxy pools have been removed from the application. Browser recording and workflow runs now use isolated, temporary Chromium sessions. Basic proxy configuration will return as a workflow action/resource in a later phase.
 
-The recorder supports navigation, button/link clicks, text entry and single-select dropdowns. The selector picker highlights page elements and applies the selected CSS selector to the active node. The recorder tab strip can create, focus and close tabs; tab changes are captured as named workflow actions. Workflow runs can create, switch between and close named tabs. Captured steps are appended to the current workflow as editable nodes. The current workflow executor intentionally supports a single sequential path. Branching, merges, cycles, conditions, loops and parallel execution are rejected instead of being run in an ambiguous order.
+The recorder supports navigation, button/link clicks, text entry and single-select dropdowns. The selector picker highlights page elements and applies the selected CSS selector to the active node. The recorder tab strip can create, focus and close tabs; tab changes are captured as named workflow actions. Workflow runs can create, switch between and close named tabs. Captured steps are appended to the current workflow as editable nodes. The current workflow executor intentionally supports a single sequential path. Typed workflow variables and a safe expression language are available, but branching, merges, cycles, conditions, loops and parallel execution are still rejected instead of being run in an ambiguous order.
 
 ## Hybrid execution model
 
@@ -95,6 +98,6 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for the BAS Free/Premium-aligned product 
 
 ## Security and commercial readiness
 
-The renderer has no direct Node.js access. Electron context isolation and a narrow preload API are enabled. Workflow data is validated in the main process. The current workflow executor does not yet expose arbitrary JavaScript execution.
+The renderer has no direct Node.js access. Electron context isolation and a narrow preload API are enabled. Workflow data is validated in the main process. The expression engine deliberately does not expose arbitrary JavaScript execution, eval, function constructors or browser globals. Custom JavaScript remains a separately permissioned future capability.
 
 Before commercial release, BAS still needs a broader credential vault, signed installers, auto-update infrastructure, cloud worker isolation, authentication, authorization, audit logging, licensing, billing, observability, abuse controls, and a formal security review.

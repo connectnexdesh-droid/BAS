@@ -90,15 +90,26 @@
 - [x] Nested iframe chains using ordered CSS selectors, with validation and an eight-level safety limit
 - [x] Frame-aware visual selector picking inside the selected iframe chain
 
+## Phase 2I — Variables & expression foundation
+- [x] Optional workflow-scoped variable definitions with unique names and IDs.
+- [x] Typed String, Number and Boolean variables with validated initial values.
+- [x] Set Variable action with literal or expression-based assignment.
+- [x] Safe expression parser for arithmetic, comparison, equality and boolean operators; no eval or arbitrary JavaScript.
+- [x] Dynamic `{{expression}}` interpolation in action text fields, labels and logs.
+- [x] Preserve compatibility with older workflow JSON files that do not contain a variables array.
+- [ ] Variable watch panel and visual expression builder.
+- [ ] If / Else, Switch, loops, Break / Continue and Try / Catch / Finally.
+
 ## Current limitations
 - Failure handling currently supports Stop or Continue; branch-based Try/Catch/Finally and custom recovery handlers are not implemented.
-- The workflow runner supports only a single sequential path.
-- Conditions, loops, variables, functions, resources and multithreading are not implemented yet.
+- The workflow runner supports only a single sequential path; branching and loops remain unsupported.
+- Variable scopes are currently workflow-wide; local/global scopes, groups and a watch panel are not implemented.
+- Functions, resources and multithreading are not implemented yet.
 - The cloud runtime is a not-configured adapter.
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2H — Browser Actions:** complete manual Windows browser smoke testing, then begin Phase 2I — Conditions, loops and variables.
+**Phase 2I — Control Flow:** build If / Else and Switch on top of the validated variable and expression foundation.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.
@@ -127,3 +138,8 @@
 14. Assign the same group name to adjacent actions; collapse the group, run it, and toggle all its actions on/off.
 15. Open a popup from a Click action, then run Wait for Popup; confirm the already-open popup is captured, assigned the configured tab name and becomes active.
 16. Start Wait for Popup before opening a popup manually in Chromium; confirm it is captured and focused.
+17. Add String, Number and Boolean workflow variables; save and reopen the workflow and confirm names, types and initial values persist.
+18. Add Set Variable actions using literal and expression modes; verify typed assignment, unknown variable rejection, invalid expression errors and division-by-zero handling.
+19. Use `{{name}}` and `{{price * quantity}}` in a Log message, URL and Type Text value; confirm current variable values are substituted at execution time.
+20. Confirm older workflow JSON files without a `variables` property still load and run.
+21. Confirm expressions reject function calls, property access, unsupported characters and arbitrary JavaScript.

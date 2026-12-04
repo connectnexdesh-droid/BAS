@@ -3,7 +3,7 @@ import { ReactFlow,
   addEdge, Background, BackgroundVariant, Controls, MiniMap, MarkerType,
   useEdgesState, useNodesState, type Connection, type Edge, type Node
 } from '@xyflow/react';
-import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, PanelTopClose } from 'lucide-react';
+import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, PanelTopClose, ChevronUp, ChevronDown, Copy, Trash2 } from 'lucide-react';
 import {
   ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, ACTION_TIMEOUT_MAX_MS, ACTION_TIMEOUT_MIN_MS,
   RETRYABLE_ACTIONS, TIMED_ACTIONS, WORKFLOW_TIMEOUT_MAX_MS,
@@ -70,6 +70,7 @@ export default function App() {
   const [recordedActions, setRecordedActions] = useState<RecordedAction[]>([]);
   const [recordingTabs, setRecordingTabs] = useState<RecorderTab[]>([]);
   const [paused, setPaused] = useState(false);
+  const [editorView, setEditorView] = useState<'scenario' | 'flow'>('scenario');
   const runIdRef = useRef<string | null>(null);
   const completedRunIdsRef = useRef(new Set<string>());
 
@@ -129,6 +130,71 @@ export default function App() {
     [name, nodes, edges, base]
   );
 
+  const scenarioNodes = useMemo(() => {
+    try {
+      const ordered = getExecutionOrder(currentWorkflow());
+      const byId = new Map(nodes.map((node) => [node.id, node]));
+      return ordered
+        .map((definition) => byId.get(definition.id))
+        .filter((node): node is CanvasNode => node !== undefined);
+    } catch {
+      return [];
+    }
+  }, [currentWorkflow, nodes]);
+
+  const applyScenarioOrder = (ordered: CanvasNode[]) => {
+    const positioned = ordered.map((node, index) => ({
+      ...node,
+      position: { x: 150 + index * 230, y: 170 }
+    }));
+    setNodes(positioned);
+    setEdges(positioned.slice(1).map((node, index) => ({
+      id: 'edge-' + crypto.randomUUID(),
+      source: positioned[index].id,
+      target: node.id,
+      animated: true,
+      markerEnd: { type: MarkerType.ArrowClosed }
+    })));
+  };
+
+  const moveScenarioNode = (nodeId: string, direction: -1 | 1) => {
+    const ordered = [...scenarioNodes];
+    const index = ordered.findIndex((node) => node.id === nodeId);
+    const nextIndex = index + direction;
+    if (index <= 0 || nextIndex <= 0 || nextIndex >= ordered.length) return;
+    [ordered[index], ordered[nextIndex]] = [ordered[nextIndex], ordered[index]];
+    applyScenarioOrder(ordered);
+    setSelectedId(nodeId);
+  };
+
+  const duplicateScenarioNode = (nodeId: string) => {
+    const ordered = [...scenarioNodes];
+    const index = ordered.findIndex((node) => node.id === nodeId);
+    const source = ordered[index];
+    if (!source || source.data.action === 'start') return;
+    const duplicate: CanvasNode = {
+      ...source,
+      id: 'node-' + crypto.randomUUID(),
+      data: {
+        ...source.data,
+        label: source.data.label + ' copy',
+        config: { ...source.data.config }
+      }
+    };
+    ordered.splice(index + 1, 0, duplicate);
+    applyScenarioOrder(ordered);
+    setSelectedId(duplicate.id);
+    setStatus(source.data.label + ' duplicated');
+  };
+
+  const deleteScenarioNode = (nodeId: string) => {
+    const source = scenarioNodes.find((node) => node.id === nodeId);
+    if (!source || source.data.action === 'start') return;
+    applyScenarioOrder(scenarioNodes.filter((node) => node.id !== nodeId));
+    if (selectedId === nodeId) setSelectedId(null);
+    setStatus(source.data.label + ' deleted');
+  };
+
   const addAction = (action: ActionType) => {
     if (action === 'start' && nodes.some((node) => node.data.action === 'start')) {
       setStatus('A workflow can have only one Start node.');
@@ -139,7 +205,15 @@ export default function App() {
       id: definition.id, type: 'default', position: definition.position,
       data: { label: definition.data.label, action, config: { ...definition.data.config } }
     };
-    setNodes((items) => [...items, node]);
+    if (editorView === 'scenario') {
+      if (scenarioNodes.length !== nodes.length) {
+        setStatus('This workflow has disconnected actions. Switch to Flow view and connect them before adding to the scenario.');
+        return;
+      }
+      applyScenarioOrder([...scenarioNodes, node]);
+    } else {
+      setNodes((items) => [...items, node]);
+    }
     setSelectedId(node.id);
     setStatus(definition.data.label + ' added');
   };
@@ -427,7 +501,7 @@ export default function App() {
       <main className="layout">
         <aside className="palette">
           <h3>ACTION LIBRARY</h3>
-          <p>DRAG & BUILD</p>
+          <p>CLICK TO ADD</p>
           {actionButtons.map((item) => {
             const Icon = item.icon;
             return <button className="action-button" key={item.action} onClick={() => addAction(item.action)}>
@@ -438,27 +512,69 @@ export default function App() {
         </aside>
 
         <section className="canvas">
-          <div className="panel-title"><span>WORKFLOW CANVAS</span><small>{nodes.length} NODES · {edges.length} CONNECTIONS</small></div>
-          <div className="flow-area">
-            <ReactFlow
-              nodes={nodes} edges={edges} nodeTypes={nodeTypes}
-              onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
-              onConnect={(connection: Connection) => setEdges((items) => addEdge({
-                ...connection, id: 'edge-' + crypto.randomUUID(), animated: true,
-                markerEnd: { type: MarkerType.ArrowClosed }
-              }, items))}
-              onNodeClick={(_event, node) => setSelectedId(node.id)}
-              onPaneClick={() => setSelectedId(null)}
-              fitView fitViewOptions={{ padding: 0.25 }}
-              deleteKeyCode={['Backspace', 'Delete']}
-              defaultEdgeOptions={{ animated: true, style: { stroke: '#6f91ca', strokeWidth: 1.7 } }}
-              proOptions={{ hideAttribution: true }}
-            >
-              <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="#26334c" />
-              <Controls />
-              <MiniMap pannable zoomable />
-            </ReactFlow>
+          <div className="panel-title">
+            <span>{editorView === 'scenario' ? 'SCENARIO EDITOR' : 'WORKFLOW CANVAS'}</span>
+            <div className="editor-view-switch">
+              <button className={editorView === 'scenario' ? 'active' : ''} onClick={() => setEditorView('scenario')}><ListChecks size={12} /> Scenario</button>
+              <button className={editorView === 'flow' ? 'active' : ''} onClick={() => setEditorView('flow')}><Workflow size={12} /> Flow</button>
+            </div>
+            <small>{nodes.length} ACTIONS · {edges.length} CONNECTIONS</small>
           </div>
+          {editorView === 'scenario' ? (
+            <div className="scenario-list">
+              {scenarioNodes.length !== nodes.length ? (
+                <div className="scenario-invalid">
+                  <AlertCircle size={17} />
+                  <div><strong>Scenario sequence needs attention</strong><p>Some actions are disconnected or the flow branches. Switch to Flow view to repair the connections before editing this sequence.</p></div>
+                  <button onClick={() => setEditorView('flow')}>Open Flow view</button>
+                </div>
+              ) : scenarioNodes.length === 0 ? (
+                <div className="empty">Add an action from the Action Library to start building your scenario.</div>
+              ) : (
+                scenarioNodes.map((node, index) => {
+                  const meta = actionButtons.find((item) => item.action === node.data.action);
+                  const Icon = meta?.icon ?? Workflow;
+                  return (
+                    <div className={'scenario-row' + (selectedId === node.id ? ' selected' : '')} key={node.id}>
+                      <button className="scenario-row-main" onClick={() => setSelectedId(node.id)}>
+                        <span className="scenario-index">{index === 0 ? 'START' : String(index).padStart(2, '0')}</span>
+                        <span className="scenario-icon"><Icon size={15} /></span>
+                        <span className="scenario-copy"><strong>{node.data.label}</strong><small>{meta?.label ?? node.data.action}</small></span>
+                      </button>
+                      <div className="scenario-controls">
+                        <button title="Move up" aria-label={'Move ' + node.data.label + ' up'} disabled={index <= 1} onClick={() => moveScenarioNode(node.id, -1)}><ChevronUp size={14} /></button>
+                        <button title="Move down" aria-label={'Move ' + node.data.label + ' down'} disabled={index === 0 || index >= scenarioNodes.length - 1} onClick={() => moveScenarioNode(node.id, 1)}><ChevronDown size={14} /></button>
+                        <button title="Duplicate action" aria-label={'Duplicate ' + node.data.label} disabled={index === 0} onClick={() => duplicateScenarioNode(node.id)}><Copy size={13} /></button>
+                        <button title="Delete action" aria-label={'Delete ' + node.data.label} disabled={index === 0} onClick={() => deleteScenarioNode(node.id)}><Trash2 size={13} /></button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+              <div className="scenario-tip">Select an action to edit its properties. Use the Action Library to append new steps. The Flow view remains available for visual connections.</div>
+            </div>
+          ) : (
+            <div className="flow-area">
+              <ReactFlow
+                nodes={nodes} edges={edges} nodeTypes={nodeTypes}
+                onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
+                onConnect={(connection: Connection) => setEdges((items) => addEdge({
+                  ...connection, id: 'edge-' + crypto.randomUUID(), animated: true,
+                  markerEnd: { type: MarkerType.ArrowClosed }
+                }, items))}
+                onNodeClick={(_event, node) => setSelectedId(node.id)}
+                onPaneClick={() => setSelectedId(null)}
+                fitView fitViewOptions={{ padding: 0.25 }}
+                deleteKeyCode={['Backspace', 'Delete']}
+                defaultEdgeOptions={{ animated: true, style: { stroke: '#6f91ca', strokeWidth: 1.7 } }}
+                proOptions={{ hideAttribution: true }}
+              >
+                <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="#26334c" />
+                <Controls />
+                <MiniMap pannable zoomable />
+              </ReactFlow>
+            </div>
+          )}
         </section>
 
         <aside className="inspector">

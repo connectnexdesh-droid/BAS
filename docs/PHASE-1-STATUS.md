@@ -42,6 +42,15 @@
 - [x] Single-step a paused workflow for one complete action
 - [ ] Run from selected action, persistent history and crash recovery
 
+## Phase 2G — Scenario Editor foundation
+- [x] Ordered Scenario list is the default authoring view
+- [x] Optional Flow canvas remains available
+- [x] Append actions from the Action Library in Scenario view
+- [x] Reorder actions without breaking the single execution path
+- [x] Duplicate and delete actions; protect the required Start node
+- [ ] Disable/enable actions, copy/paste and insertion at selected position
+- [ ] Run current action and run from selected action
+
 ## Current limitations
 - Failure handling currently supports Stop or Continue; branch-based Try/Catch/Finally and custom recovery handlers are not implemented.
 - The workflow runner supports only a single sequential path.
@@ -50,7 +59,7 @@
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2F — Execution Runtime:** implement run state, cancellation, pause/resume, timeouts, retry policies, execution history and failure diagnostics.
+**Phase 2G — Scenario Editor:** add action enable/disable, insertion at selected position, copy/paste, and run-from-selected controls.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.

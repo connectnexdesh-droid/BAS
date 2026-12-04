@@ -114,3 +114,35 @@ footer span:first-child { color: #66cba6; }
 /* Phase 2F: workflow-level execution settings */
 .properties-section-title { color:#7890b2; font:8px 'DM Mono',monospace; letter-spacing:1px; padding-bottom:4px; border-bottom:1px solid #263650; }
 .properties select { min-height:32px; }
+
+/* Phase 2G: ordered Scenario Editor */
+.editor-view-switch { display:flex; align-items:center; gap:4px; }
+.editor-view-switch button { display:flex; align-items:center; gap:5px; padding:5px 9px; border:1px solid transparent; border-radius:5px; color:#8496b1; background:transparent; font-size:9px; }
+.editor-view-switch button:hover { color:#d7e4f8; background:#1a2a43; }
+.editor-view-switch button.active { color:#dce9ff; border-color:#3c5c88; background:#203653; }
+.scenario-list { flex:1; min-height:0; overflow:auto; padding:18px 20px 24px; }
+.scenario-row { display:flex; align-items:center; gap:12px; max-width:780px; min-height:58px; margin:0 auto 8px; padding:7px 9px; border:1px solid #293b56; border-radius:8px; background:#111e32; transition:border-color .12s,background .12s; }
+.scenario-row.selected { border-color:#6d9cff; background:#172a45; box-shadow:0 0 0 2px #6d9cff20; }
+.scenario-row-main { display:flex; align-items:center; gap:12px; flex:1; min-width:0; padding:0; border:0; text-align:left; background:transparent; }
+.scenario-index { width:40px; flex:0 0 40px; color:#6f83a2; font:8px 'DM Mono',monospace; letter-spacing:.5px; text-align:center; }
+.scenario-row:first-child .scenario-index { color:#68c9a5; }
+.scenario-icon { width:32px; height:32px; flex:0 0 32px; display:grid; place-items:center; border:1px solid #314b70; border-radius:7px; color:#91b8ff; background:#1b3455; }
+.scenario-copy { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.scenario-copy strong { overflow:hidden; color:#e2eaf6; font-size:11px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+.scenario-copy small { color:#7f91ad; font:8px 'DM Mono',monospace; letter-spacing:.3px; }
+.scenario-controls { display:flex; align-items:center; gap:3px; }
+.scenario-controls button { width:28px; height:28px; display:grid; place-items:center; border:1px solid transparent; border-radius:5px; color:#8fa3c0; background:transparent; }
+.scenario-controls button:hover:not(:disabled) { border-color:#3a5276; color:#e2ecfb; background:#203653; }
+.scenario-controls button:last-child:hover:not(:disabled) { color:#ff9ba4; border-color:#70404d; background:#3a202b; }
+.scenario-controls button:disabled { opacity:.22; cursor:not-allowed; }
+.scenario-tip { max-width:780px; margin:16px auto 0; color:#7386a2; font-size:9px; line-height:1.6; text-align:center; }
+.scenario-invalid { display:flex; align-items:center; gap:12px; max-width:780px; margin:24px auto; padding:14px; border:1px solid #755d39; border-radius:7px; color:#e7c58d; background:#30291f; }
+.scenario-invalid div { flex:1; min-width:0; }
+.scenario-invalid strong { font-size:10px; }
+.scenario-invalid p { margin:5px 0 0; color:#c7ae85; font-size:9px; line-height:1.5; }
+.scenario-invalid button { padding:7px 10px; border:1px solid #826a43; border-radius:5px; color:#f0d5a5; background:#413522; font-size:9px; }
+@media (max-width: 1150px) {
+  .scenario-list { padding:12px; }
+  .scenario-row { gap:7px; }
+  .scenario-controls button { width:25px; height:25px; }
+}

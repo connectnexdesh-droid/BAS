@@ -104,10 +104,16 @@ The current runner supports only a single sequential path and a small action set
 
 ### Phase 2G — BAS-style Scenario Editor and Recorder
 
-- Make the ordered Scenario/Action list the primary authoring view.
-- Record browser actions and insert them into the scenario at the selected position.
-- Add, edit, delete, disable, move, copy and paste actions.
-- Run current action, run from selected action and restart execution state.
+**Initial editor foundation implemented:** the ordered Scenario list is now the default view, with an optional Flow canvas.
+
+- [x] Make the ordered Scenario/Action list the primary authoring view.
+- [x] Keep an optional graph/flow view for users who prefer it.
+- [x] Append actions from the Action Library directly to the end of the scenario.
+- [x] Move actions up/down while preserving the execution sequence.
+- [x] Duplicate and delete actions while protecting the required Start action.
+- [ ] Record browser actions and insert them at the selected position.
+- [ ] Disable/enable actions and support copy/paste.
+- [ ] Run current action, run from selected action and restart execution state.
 - Group actions, add comments, bookmarks and searchable action names.
 - Toolbox grouped by Browser, Logic, Variables, Resources, HTTP, Database, Email, Files and Modules.
 - Function Manager and reusable function calls.

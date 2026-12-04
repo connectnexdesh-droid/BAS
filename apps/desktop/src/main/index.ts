@@ -36,7 +36,7 @@ function createWindow(): void {
 function registerIpc(): void {
   ipcMain.handle('workflow:save', async (_event, workflow: WorkflowDefinition) => {
     validateWorkflow(workflow);
-    const choice = await dialog.showSaveDialog(mainWindow ?? undefined, {
+    const choice = await dialog.showSaveDialog({
       title: 'Save BAS workflow',
       defaultPath: safeName(workflow.name) + '.bas.json',
       filters: [{ name: 'BAS Workflow', extensions: ['json'] }]
@@ -47,7 +47,7 @@ function registerIpc(): void {
   });
 
   ipcMain.handle('workflow:load', async () => {
-    const choice = await dialog.showOpenDialog(mainWindow ?? undefined, {
+    const choice = await dialog.showOpenDialog({
       title: 'Open BAS workflow',
       properties: ['openFile'],
       filters: [{ name: 'BAS Workflow', extensions: ['json'] }]

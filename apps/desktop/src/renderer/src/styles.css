@@ -115,3 +115,11 @@ footer span:first-child { color: #66cba6; }
 .toolbar-actions .record-stop:hover:not(:disabled) { background:#bd4657; }
 .toolbar-actions .record-start:disabled,
 .toolbar-actions .record-stop:disabled { opacity:.55; cursor:wait; }
+
+
+/* Phase 2B: selector picker */
+.selector-field-row { display:flex; gap:6px; align-items:center; }
+.selector-field-row input { min-width:0; flex:1; }
+.pick-selector-button { height:31px; flex:0 0 auto; padding:0 10px; border:1px solid #4269a2; border-radius:5px; color:#cfe0ff; background:#1b3558; font-size:9px; }
+.pick-selector-button:hover:not(:disabled) { border-color:#7da8ef; background:#264875; }
+.pick-selector-button:disabled { opacity:.45; cursor:not-allowed; }

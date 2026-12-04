@@ -14,6 +14,12 @@ const api = {
   recorder: {
     start: (profileId: string): Promise<{ profileId: string }> => ipcRenderer.invoke('recorder:start', profileId),
     stop: (): Promise<RecordedAction[]> => ipcRenderer.invoke('recorder:stop'),
+    pickSelector: (): Promise<void> => ipcRenderer.invoke('recorder:pick-selector'),
+    onSelector: (callback: (selector: string) => void): (() => void) => {
+      const listener = (_event: IpcRendererEvent, selector: string) => callback(selector);
+      ipcRenderer.on('recorder:selector', listener);
+      return () => ipcRenderer.removeListener('recorder:selector', listener);
+    },
     onAction: (callback: (action: RecordedAction) => void): (() => void) => {
       const listener = (_event: IpcRendererEvent, action: RecordedAction) => callback(action);
       ipcRenderer.on('recorder:action', listener);

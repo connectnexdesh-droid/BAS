@@ -28,6 +28,7 @@ A workflow stores metadata, action nodes, positions, configuration, and directed
 - The main process launches a visible persistent Playwright Chromium context using the selected BAS profile.
 - A narrowly scoped binding sends validated navigation, click, text-entry and single-select actions to the desktop UI.
 - The injected recorder derives CSS selectors from unique IDs, stable attributes, and structural paths.
+- The selector picker adds a temporary hover outline, captures one element on click, and applies its selector to the selected workflow node. Escape cancels picking.
 - Password, hidden, file, checkbox, radio, and one-time-code values are not captured as text.
 - Recorded steps are converted into ordinary workflow nodes; they remain editable and use the same validated sequential runner.
 - The profile lock is shared with workflow execution so the same Chromium user-data directory is never opened by two BAS sessions simultaneously.
@@ -41,7 +42,7 @@ The runner accepts local or cloud. Local is implemented. Cloud deliberately retu
 ## Roadmap
 - Phase 1: desktop shell, visual canvas, workflow JSON, local Playwright actions, execution logs.
 - Phase 2A: persistent profiles, profile management, safe sequential workflow validation.
-- Phase 2B: browser recorder implemented for navigation, clicks, text entry and single-select controls. Next: dedicated selector picker, multi-tab, proxy/session management, retries and cancellation.
+- Phase 2B: browser recorder implemented for navigation, clicks, text entry and single-select controls. Next: multi-tab, proxy/session management, retries and cancellation.
 - Phase 3: conditions, loops, variables, data tables, reusable subflows, permissioned JavaScript sandbox.
 - Phase 4: API, PostgreSQL, authentication, Redis/BullMQ, cloud workers, concurrency and usage metering.
 - Phase 5: credential vault, signed installer, auto-update, billing, licensing, observability, audit events and security review.

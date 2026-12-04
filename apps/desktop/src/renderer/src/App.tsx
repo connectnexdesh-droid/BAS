@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlow,
   addEdge, Background, BackgroundVariant, Controls, MiniMap, MarkerType,
   useEdgesState, useNodesState, type Connection, type Edge, type Node
@@ -54,6 +54,8 @@ export default function App() {
     base.edges.map((edge) => ({ ...edge, animated: true, markerEnd: { type: MarkerType.ArrowClosed } }))
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedIdRef = useRef<string | null>(null);
+  selectedIdRef.current = selectedId;
   const [logs, setLogs] = useState<RuntimeLog[]>([]);
   const [target, setTarget] = useState<ExecutionTarget>('local');
   const [running, setRunning] = useState(false);
@@ -88,6 +90,18 @@ export default function App() {
   useEffect(() => window.bas.recorder.onAction((action) => {
     setRecordedActions((items) => [...items, action]);
     setStatus('Recorded ' + action.label);
+  }), []);
+
+  useEffect(() => window.bas.recorder.onSelector((selector) => {
+    const targetId = selectedIdRef.current;
+    if (!targetId) {
+      setStatus('Selector captured. Select a workflow node before picking its selector.');
+      return;
+    }
+    setNodes((items) => items.map((node) => node.id === targetId
+      ? { ...node, data: { ...node.data, config: { ...node.data.config, selector } } }
+      : node));
+    setStatus('CSS selector captured and applied to the selected node.');
   }), []);
 
   const currentWorkflow = useCallback(
@@ -194,6 +208,19 @@ export default function App() {
     } finally {
       setRecording(false);
       setRecordingBusy(false);
+    }
+  };
+
+  const pickSelector = async () => {
+    if (!recording || recordingBusy) {
+      setStatus('Start browser recording before using the selector picker.');
+      return;
+    }
+    try {
+      await window.bas.recorder.pickSelector();
+      setStatus('Selector picker active. Click the desired element in Chromium, or press Escape to cancel.');
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not start selector picker.');
     }
   };
 
@@ -352,6 +379,10 @@ export default function App() {
               <label>Action type<div className="readonly">{selected.data.action}</div></label>
               {configField && <label>{configField === 'url' ? 'Website URL' : configField === 'selector' ? 'CSS selector' : configField === 'durationMs' ? 'Duration (ms)' : 'Log message'}
                 {configField === 'message' ? <textarea value={String(selected.data.config[configField] ?? '')} onChange={(event) => updateSelected(configField, event.target.value)} />
+                  : configField === 'selector' ? <div className="selector-field-row">
+                    <input type="text" value={String(selected.data.config[configField] ?? '')} onChange={(event) => updateSelected(configField, event.target.value)} />
+                    <button type="button" className="pick-selector-button" onClick={() => void pickSelector()} disabled={!recording || recordingBusy}>Pick</button>
+                  </div>
                   : <input type={configField === 'durationMs' ? 'number' : 'text'} value={String(selected.data.config[configField] ?? '')}
                     onChange={(event) => updateSelected(configField, configField === 'durationMs' ? Number(event.target.value) : event.target.value)} />}
               </label>}

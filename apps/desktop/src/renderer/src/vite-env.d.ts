@@ -16,6 +16,8 @@ declare global {
       recorder: {
         start(profileId: string): Promise<{ profileId: string }>;
         stop(): Promise<RecordedAction[]>;
+        pickSelector(): Promise<void>;
+        onSelector(callback: (selector: string) => void): () => void;
         onAction(callback: (action: RecordedAction) => void): () => void;
       };
       automation: {

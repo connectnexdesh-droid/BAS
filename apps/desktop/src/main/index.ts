@@ -20,6 +20,7 @@ interface RecorderSession {
   send: (action: RecordedAction) => void;
   attachedPages: WeakSet<Page>;
   lastInteractionAt: number;
+  sendSelector: (selector: string) => void;
 }
 let activeRecorder: RecorderSession | null = null;
 
@@ -66,7 +67,9 @@ const recorderInitScript = String.raw`
     }
     return parts.join(' > ');
   };
+  window.__basGetSelector = selectorFor;
   document.addEventListener('click', (event) => {
+    if (window.__basPickingSelector) return;
     const target = event.target;
     if (!(target instanceof Element)) return;
     const element = target.closest('button, a, label, [role="button"], input[type="button"], input[type="submit"], input[type="checkbox"], input[type="radio"]');
@@ -75,6 +78,7 @@ const recorderInitScript = String.raw`
     send('click', { selector: selectorFor(element) });
   }, true);
   document.addEventListener('change', (event) => {
+    if (window.__basPickingSelector) return;
     const target = event.target;
     if (target instanceof HTMLSelectElement) {
       if (target.multiple) return;
@@ -344,6 +348,9 @@ function registerIpc(): void {
         send: (action) => {
           if (!event.sender.isDestroyed()) event.sender.send('recorder:action', action);
         },
+        sendSelector: (selector) => {
+          if (!event.sender.isDestroyed()) event.sender.send('recorder:selector', selector);
+        },
         attachedPages: new WeakSet<Page>(),
         lastInteractionAt: 0
       };
@@ -354,6 +361,10 @@ function registerIpc(): void {
         if (!action) return;
         session.lastInteractionAt = Date.now();
         emitRecordedAction(session, action);
+      });
+      await context.exposeBinding('__basPickSelector', (_source, selector: unknown) => {
+        if (activeRecorder !== session || typeof selector !== 'string' || selector.length > 500) return;
+        session.sendSelector(selector);
       });
       await context.addInitScript(recorderInitScript);
       context.on('page', (page) => attachRecorderPage(session, page));
@@ -382,6 +393,72 @@ function registerIpc(): void {
     } finally {
       activeProfileRuns.delete(session.profileId);
     }
+  });
+
+  ipcMain.handle('recorder:pick-selector', async () => {
+    const session = activeRecorder;
+    if (!session) throw new Error('Start browser recording before using the selector picker.');
+    const page = session.context.pages()[0];
+    if (!page) throw new Error('The recording browser has no active page.');
+    await page.bringToFront();
+    await page.evaluate(() => {
+      const pickerWindow = window as Window & {
+        __basGetSelector?: (element: Element) => string;
+        __basPickSelector?: (selector: string) => void;
+        __basPickingSelector?: boolean;
+        __basPickerCleanup?: () => void;
+      };
+      pickerWindow.__basPickerCleanup?.();
+      pickerWindow.__basPickingSelector = true;
+
+      const overlay = document.createElement('div');
+      overlay.style.cssText = 'position:fixed;z-index:2147483646;pointer-events:none;border:2px solid #4388ff;background:rgba(67,136,255,.13);border-radius:3px;left:0;top:0;width:0;height:0;';
+      const hint = document.createElement('div');
+      hint.textContent = 'Click to select · Esc to cancel';
+      hint.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;padding:6px 9px;border-radius:5px;background:#14233a;color:#fff;border:1px solid #6b9df0;font:12px Segoe UI,Arial,sans-serif;box-shadow:0 3px 12px #0005;';
+      document.documentElement.append(overlay, hint);
+
+      const cleanup = () => {
+        document.removeEventListener('mousemove', onMove, true);
+        document.removeEventListener('click', onClick, true);
+        document.removeEventListener('keydown', onKeyDown, true);
+        overlay.remove();
+        hint.remove();
+        pickerWindow.__basPickingSelector = false;
+        delete pickerWindow.__basPickerCleanup;
+      };
+      const onMove = (event: MouseEvent) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const rect = target.getBoundingClientRect();
+        overlay.style.left = rect.left + 'px';
+        overlay.style.top = rect.top + 'px';
+        overlay.style.width = rect.width + 'px';
+        overlay.style.height = rect.height + 'px';
+        hint.style.left = Math.max(8, Math.min(window.innerWidth - 230, rect.left)) + 'px';
+        hint.style.top = Math.max(8, rect.top - 32) + 'px';
+      };
+      const onClick = (event: MouseEvent) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        const selector = pickerWindow.__basGetSelector?.(target);
+        cleanup();
+        if (selector) pickerWindow.__basPickSelector?.(selector);
+      };
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        cleanup();
+      };
+
+      pickerWindow.__basPickerCleanup = cleanup;
+      document.addEventListener('mousemove', onMove, true);
+      document.addEventListener('click', onClick, true);
+      document.addEventListener('keydown', onKeyDown, true);
+    });
   });
 
   ipcMain.handle('automation:run', async (event, workflow: WorkflowDefinition, target: ExecutionTarget = 'local', profileId: string = 'default') => {

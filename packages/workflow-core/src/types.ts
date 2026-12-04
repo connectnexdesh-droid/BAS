@@ -1,0 +1,40 @@
+export type ActionType = 'start' | 'openUrl' | 'click' | 'typeText' | 'wait' | 'screenshot' | 'log';
+export type ExecutionTarget = 'local' | 'cloud';
+export type LogLevel = 'info' | 'success' | 'warning' | 'error';
+
+export interface WorkflowNodeDefinition {
+  id: string;
+  action: ActionType;
+  position: { x: number; y: number };
+  data: { label: string; config: Record<string, string | number | boolean> };
+}
+
+export interface WorkflowEdgeDefinition { id: string; source: string; target: string; }
+
+export interface WorkflowDefinition {
+  id: string;
+  name: string;
+  schemaVersion: 1;
+  createdAt: string;
+  updatedAt: string;
+  nodes: WorkflowNodeDefinition[];
+  edges: WorkflowEdgeDefinition[];
+}
+
+export interface RuntimeLog {
+  id: string;
+  timestamp: string;
+  level: LogLevel;
+  message: string;
+  nodeId?: string;
+}
+
+export interface ExecutionResult {
+  runId: string;
+  status: 'completed' | 'failed';
+  startedAt: string;
+  finishedAt: string;
+  executedNodes: number;
+  screenshotPaths: string[];
+  error?: string;
+}

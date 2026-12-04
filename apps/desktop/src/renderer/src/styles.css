@@ -1,0 +1,67 @@
+:root {
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  color: #e8edf8;
+  background: #0b1020;
+  font-synthesis: none;
+}
+* { box-sizing: border-box; }
+html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+button, input, textarea, select { font: inherit; }
+button { cursor: pointer; color: inherit; }
+.app { height: 100%; display: flex; flex-direction: column; background: #0b1020; }
+.topbar { height: 62px; flex: 0 0 62px; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 0 18px; background: #101a2c; border-bottom: 1px solid #26344c; }
+.brand, .workflow-name, .toolbar-actions { display: flex; align-items: center; gap: 10px; }
+.brand { min-width: 245px; }
+.brand-icon { width: 31px; height: 31px; display: grid; place-items: center; border-radius: 8px; color: white; background: linear-gradient(140deg,#3c78db,#78a4ff); }
+.brand b { font-size: 15px; letter-spacing: -.4px; }
+.brand small { color: #8190a8; font-size: 8px; letter-spacing: 1px; }
+.workflow-name { flex: 1; justify-content: center; color: #8291a8; font-size: 11px; }
+.workflow-name input { width: 190px; border: 0; border-bottom: 1px solid transparent; outline: 0; color: #e8edf8; background: transparent; font-weight: 600; padding: 5px; }
+.workflow-name input:focus { border-color: #6d9cff; }
+.toolbar-actions { gap: 7px; }
+.toolbar-actions button, .toolbar-actions select { height: 33px; padding: 0 10px; border: 1px solid #30415d; border-radius: 6px; background: #19263c; color: #c5d0e1; font-size: 10px; display: flex; align-items: center; gap: 6px; }
+.toolbar-actions select { max-width: 145px; }
+.toolbar-actions .run { background: #4c83e8; border-color: #6396f3; color: white; font-weight: 700; }
+.toolbar-actions .run:disabled { opacity: .65; cursor: wait; }
+.layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px minmax(300px,1fr) 270px; grid-template-rows: minmax(0,1fr) 180px; }
+.palette { grid-column: 1; grid-row: 1/3; padding: 18px 12px; background: #0f192b; border-right: 1px solid #26344c; }
+.palette h3, .palette p, .panel-title { font: 600 9px "Segoe UI",sans-serif; letter-spacing: .9px; color: #9eacc1; }
+.palette h3 { margin: 0 6px 6px; }
+.palette p { color: #687a95; font-size: 8px; margin: 0 6px 14px; }
+.action-button { width: 100%; height: 43px; display: flex; align-items: center; gap: 9px; padding: 0 7px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #d9e3f1; text-align: left; font-size: 10px; }
+.action-button:hover { background: #192840; border-color: #2a3c59; }
+.action-button span { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; color: #8db4ff; background: #20395e; }
+.action-button b { margin-left: auto; color: #647792; }
+.coming { display: flex; gap: 8px; padding: 10px; margin-top: 24px; border: 1px solid #2a3b56; border-radius: 6px; color: #91a8cc; background: #14233a; font-size: 9px; line-height: 1.5; }
+.canvas { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-width: 0; background: #0c1424; }
+.panel-title { height: 39px; flex: 0 0 39px; display: flex; align-items: center; justify-content: space-between; padding: 0 13px; background: #111d31; border-bottom: 1px solid #26344c; }
+.panel-title small { color: #72839c; font: 8px monospace; }
+.flow-area { flex: 1; min-height: 0; }
+.inspector { grid-column: 3; grid-row: 1/3; min-height: 0; background: #101a2c; border-left: 1px solid #26344c; }
+.inspector .panel-title { justify-content: flex-start; }
+.empty { padding: 22px 16px; color: #7889a3; font-size: 10px; line-height: 1.6; }
+.properties { padding: 15px 13px; display: flex; flex-direction: column; gap: 14px; }
+.properties label { display: flex; flex-direction: column; gap: 6px; color: #9caec6; font-size: 10px; }
+.properties input, .properties textarea, .readonly { width: 100%; border: 1px solid #2b3d59; border-radius: 5px; outline: 0; padding: 8px 9px; color: #e0e8f5; background: #121f34; font-size: 10px; }
+.properties input:focus, .properties textarea:focus { border-color: #6c98e9; }
+.properties textarea { min-height: 68px; resize: vertical; }
+.readonly { color: #92a4bf; }
+.hint { padding: 9px; border: 1px solid #2a405f; border-radius: 5px; color: #9cb2d6; background: #162640; font-size: 9px; line-height: 1.5; }
+.console { grid-column: 2; grid-row: 2; min-height: 0; border-top: 1px solid #2a3953; background: #0e1829; }
+.console .panel-title button { margin-left: auto; border: 0; color: #8394ad; background: transparent; font-size: 9px; }
+.console .live { color: #53d2a4; font: 8px monospace; margin-left: 10px; }
+.log-list { height: calc(100% - 39px); overflow: auto; padding: 8px 13px; }
+.log { min-height: 23px; display: flex; align-items: center; gap: 9px; color: #b9c7da; font: 9px monospace; }
+.log svg { color: #7da6ef; flex: 0 0 auto; }
+.log.success svg { color: #5bcda2; }
+.log.error svg { color: #f08088; }
+.log time { color: #71819a; width: 65px; flex: 0 0 65px; }
+.log.error span { color: #f19a9f; }
+footer { height: 27px; flex: 0 0 27px; display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 0 12px; color: #8190a8; background: #0b1322; border-top: 1px solid #202d43; font: 8px monospace; }
+footer span:first-child { color: #66cba6; }
+.react-flow__node-default { min-width: 150px; padding: 11px 14px; border: 1px solid #49658e; border-radius: 7px; color: #e8edf8; background: #192a45; box-shadow: 0 6px 18px #0005; font: 600 11px "Segoe UI",sans-serif; }
+.react-flow__node.selected .react-flow__node-default { border-color: #83aaff; box-shadow: 0 0 0 2px #6d9cff33; }
+.react-flow__controls { border: 1px solid #30415d; border-radius: 6px; overflow: hidden; box-shadow: none; }
+.react-flow__controls-button { background: #192840; fill: #c4d2e6; border-bottom: 1px solid #30415d; }
+.react-flow__minimap { border: 1px solid #30415d; border-radius: 6px; overflow: hidden; }
+@media (max-width: 1150px) { .layout { grid-template-columns: 190px minmax(280px,1fr) 235px; } .brand { min-width: 180px; } .brand small { display: none; } }

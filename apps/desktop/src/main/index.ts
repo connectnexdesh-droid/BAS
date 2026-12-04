@@ -29,7 +29,7 @@ let activeRecorder: RecorderSession | null = null;
 const activeExecutions = new Map<string, { control: ExecutionControl; senderId: number }>();
 
 function parseFrameSelectorChain(input: unknown): string[] {
-  if (input === undefined || input === null || input === '') return [];
+  if (input === undefined || input === null || (typeof input === 'string' && input.trim() === '')) return [];
   if (typeof input !== 'string' || input.length > 512) {
     throw new Error('Frame selector chain must be text up to 512 characters.');
   }
@@ -69,11 +69,12 @@ function startSelectorPicker(frameSelectorChain: string): void {
     const parts: string[] = [];
     let current: Element | null = element;
     while (current && current.nodeType === 1 && parts.length < 8) {
-      let part = current.tagName.toLowerCase();
-      const parent = current.parentElement;
+      const currentElement = current;
+      let part = currentElement.tagName.toLowerCase();
+      const parent = currentElement.parentElement;
       if (parent) {
-        const siblings = Array.from(parent.children).filter((child) => child.tagName === current?.tagName);
-        if (siblings.length > 1) part += ':nth-of-type(' + (siblings.indexOf(current) + 1) + ')';
+        const siblings = Array.from(parent.children).filter((child) => child.tagName === currentElement.tagName);
+        if (siblings.length > 1) part += ':nth-of-type(' + (siblings.indexOf(currentElement) + 1) + ')';
       }
       parts.unshift(part);
       const candidate = parts.join(' > ');

@@ -514,12 +514,14 @@ async function rotateAssignedProxy(profileIdInput: unknown): Promise<ProxyPoolAs
     if (!assignment) throw new Error('This profile does not have a proxy pool assigned.');
     const pool = store.pools.find((item) => item.id === assignment.poolId);
     if (!pool) throw new Error('The assigned proxy pool no longer exists.');
-    const enabled = pool.proxies.filter((proxy) => proxy.enabled);
-    if (enabled.length < 2) throw new Error('At least two enabled proxies are required to rotate.');
-    const currentIndex = enabled.findIndex((proxy) => proxy.id === assignment.currentProxyId);
-    const next = enabled[(currentIndex + 1 + enabled.length) % enabled.length];
+    const eligible = pool.proxies.filter((proxy) => proxy.enabled && proxy.healthStatus !== 'failed');
+    if (eligible.length < 2) throw new Error('At least two enabled, non-failed proxies are required to rotate.');
+    const currentIndex = eligible.findIndex((proxy) => proxy.id === assignment.currentProxyId);
+    const nextIndex = (currentIndex + 1 + eligible.length) % eligible.length;
+    const next = eligible[nextIndex];
     assignment.currentProxyId = next.id;
-    assignment.nextIndex = (enabled.findIndex((proxy) => proxy.id === next.id) + 1) % enabled.length;
+    // A manual rotation selects the proxy for the very next launch, including under round-robin.
+    assignment.nextIndex = nextIndex;
     await writeProxyPoolStore(getProxyStorePath(), store);
     return summarizePoolAssignment(profileId, assignment, pool)!;
   });
@@ -533,24 +535,28 @@ async function selectProxyPoolForLaunch(profileId: string): Promise<StoredPoolPr
     if (!pool) throw new Error('The proxy pool assigned to this profile no longer exists.');
     const enabled = pool.proxies.filter((proxy) => proxy.enabled);
     if (!enabled.length) throw new Error('The assigned proxy pool has no enabled proxies. Add or enable a proxy before launching this profile.');
+    const eligible = enabled.filter((proxy) => proxy.healthStatus !== 'failed');
+    if (!eligible.length) throw new Error('All enabled proxies in this pool failed their latest health check. Run a health check or replace a proxy.');
     let selected: StoredPoolProxy | undefined;
     if (assignment.strategy === 'round-robin') {
-      const index = assignment.nextIndex % enabled.length;
-      selected = enabled[index];
-      assignment.nextIndex = (index + 1) % enabled.length;
+      const index = assignment.nextIndex % eligible.length;
+      selected = eligible[index];
+      assignment.nextIndex = (index + 1) % eligible.length;
     } else if (assignment.strategy === 'failover') {
       const current = enabled.find((proxy) => proxy.id === assignment.currentProxyId);
       if (current && current.healthStatus !== 'failed') selected = current;
       if (!selected) {
         const candidates = enabled.filter((proxy) => proxy.healthStatus === 'healthy');
-        selected = candidates[0] ?? enabled.find((proxy) => proxy.healthStatus === 'unknown');
-        if (!selected) throw new Error('All enabled proxies in this pool failed their latest health check. Run a health check or replace a proxy.');
+        const fallback = candidates.length ? candidates : enabled.filter((proxy) => proxy.healthStatus === 'unknown');
+        if (!fallback.length) throw new Error('All enabled proxies in this pool failed their latest health check. Run a health check or replace a proxy.');
+        const index = assignment.nextIndex % fallback.length;
+        selected = fallback[index];
+        assignment.nextIndex = (index + 1) % fallback.length;
       }
     } else {
       selected = enabled.find((proxy) => proxy.id === assignment.currentProxyId);
       if (selected?.healthStatus === 'failed') throw new Error('The sticky proxy failed its latest health check. Rotate manually or change the strategy to Failover.');
-      selected ??= enabled.find((proxy) => proxy.healthStatus !== 'failed');
-      if (!selected) throw new Error('All enabled proxies in this pool failed their latest health check.');
+      selected ??= eligible[0];
     }
     assignment.currentProxyId = selected.id;
     await writeProxyPoolStore(getProxyStorePath(), store);

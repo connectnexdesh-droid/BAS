@@ -112,6 +112,7 @@ export default function App() {
   const [proxyPools, setProxyPools] = useState<ProxyPoolSummary[]>([]);
   const [selectedPoolId, setSelectedPoolId] = useState('');
   const [poolNameDraft, setPoolNameDraft] = useState('');
+  const [newPoolNameDraft, setNewPoolNameDraft] = useState('');
   const [poolAssignPoolId, setPoolAssignPoolId] = useState('');
   const [poolStrategy, setPoolStrategy] = useState<ProxyRotationStrategy>('sticky');
   const [poolAssignment, setPoolAssignment] = useState<ProxyPoolAssignmentSummary | null>(null);
@@ -430,6 +431,7 @@ export default function App() {
       ]);
       setProxyPools(pools);
       setPoolAssignment(assignment);
+      setNewPoolNameDraft('');
       setPoolAssignPoolId(assignment?.poolId ?? pools[0]?.id ?? '');
       setPoolStrategy(assignment?.strategy ?? 'sticky');
       const firstPoolId = assignment?.poolId ?? pools[0]?.id ?? '';
@@ -445,15 +447,16 @@ export default function App() {
   };
 
   const createProxyPool = async () => {
-    if (poolBusy || !poolNameDraft.trim()) return;
+    if (poolBusy || !newPoolNameDraft.trim()) return;
     setPoolBusy(true);
     setPoolError('');
     try {
-      const created = await window.bas.proxyPools.save({ name: poolNameDraft.trim(), proxies: [] });
+      const created = await window.bas.proxyPools.save({ name: newPoolNameDraft.trim(), proxies: [] });
       setProxyPools((current) => [...current, created]);
       setSelectedPoolId(created.id);
       setPoolAssignPoolId((current) => current || created.id);
       setPoolNameDraft(created.name);
+      setNewPoolNameDraft('');
       resetPoolProxyForm();
       setStatus('Created proxy pool: ' + created.name);
     } catch (error) {
@@ -864,8 +867,8 @@ export default function App() {
               <button className="profile-close-button" onClick={() => setProxyPoolsOpen(false)} aria-label="Close proxy pools" disabled={poolBusy || poolChecking}><X size={17} /></button>
             </div>
             <div className="pool-create-row">
-              <input value={poolNameDraft} maxLength={40} placeholder="New pool name, e.g. Residential EU" onChange={(event) => setPoolNameDraft(event.target.value)} />
-              <button className="run" onClick={() => void createProxyPool()} disabled={poolBusy || !poolNameDraft.trim()}>Create pool</button>
+              <input value={newPoolNameDraft} maxLength={40} placeholder="New pool name, e.g. Residential EU" onChange={(event) => setNewPoolNameDraft(event.target.value)} />
+              <button className="run" onClick={() => void createProxyPool()} disabled={poolBusy || !newPoolNameDraft.trim()}>Create pool</button>
             </div>
             {poolError && <div className="profile-error pool-error">{poolError}</div>}
             <div className="pool-layout">

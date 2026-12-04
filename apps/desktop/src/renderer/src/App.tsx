@@ -959,6 +959,20 @@ export default function App() {
                 <span>Bookmark this action</span>
                 <input type="checkbox" checked={selected.data.config.bookmarked === true} onChange={(event) => updateSelected('bookmarked', event.target.checked)} />
               </label>
+              {selected.data.action === 'click' && <>
+                <label>JavaScript dialog handling
+                  <select value={String(selected.data.config.dialogAction ?? 'none')} onChange={(event) => updateSelected('dialogAction', event.target.value)}>
+                    <option value="none">Default (auto-dismiss)</option>
+                    <option value="accept">Accept alert / confirm</option>
+                    <option value="dismiss">Dismiss alert / confirm</option>
+                    <option value="prompt">Accept prompt with text</option>
+                  </select>
+                </label>
+                {selected.data.config.dialogAction === 'prompt' && <label>Prompt response
+                  <input type="text" value={String(selected.data.config.dialogPromptText ?? '')} onChange={(event) => updateSelected('dialogPromptText', event.target.value)} />
+                </label>}
+                <div className="hint">Handles JavaScript alert, confirm, prompt and beforeunload dialogs triggered by this click. The listener is removed after the action.</div>
+              </>}
               {(selected.data.action === 'click' || selected.data.action === 'pressKey' || selected.data.action === 'selectOption') && <>
                 <label className="toggle-row">
                   <span>Wait for navigation</span>

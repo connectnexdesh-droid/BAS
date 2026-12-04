@@ -1,4 +1,4 @@
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
+import { chromium, type Browser, type BrowserContext, type Dialog, type Page } from 'playwright';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -213,8 +213,30 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             if (!selector) throw new Error('Click Element requires a CSS selector.');
             const activePage = page;
             if (!activePage) throw new Error('No active browser tab is available.');
-            await performWithNavigationWait(activePage, node, timeoutMs, emit,
-              () => elementLocator(activePage, node, selector).click({ timeout: timeoutMs }));
+            const dialogAction = text(node, 'dialogAction', 'none');
+            let dialogError: unknown;
+            const handleDialog = (browserDialog: Dialog): void => {
+              void (async () => {
+                try {
+                  if (dialogAction === 'accept' || dialogAction === 'prompt') {
+                    await browserDialog.accept(dialogAction === 'prompt' ? text(node, 'dialogPromptText') : undefined);
+                  } else if (dialogAction === 'dismiss') {
+                    await browserDialog.dismiss();
+                  }
+                  emitLog(emit, 'info', 'Handled JavaScript ' + browserDialog.type() + ' dialog using ' + dialogAction + '.', node.id);
+                } catch (error) {
+                  dialogError = error;
+                }
+              })();
+            };
+            if (dialogAction !== 'none') activePage.on('dialog', handleDialog);
+            try {
+              await performWithNavigationWait(activePage, node, timeoutMs, emit,
+                () => elementLocator(activePage, node, selector).click({ timeout: timeoutMs }));
+            } finally {
+              if (dialogAction !== 'none') activePage.off('dialog', handleDialog);
+            }
+            if (dialogError) throw dialogError;
             emitLog(emit, 'success', 'Clicked ' + selector, node.id);
             break;
           }

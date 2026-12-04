@@ -153,7 +153,8 @@ The current runner supports only a single sequential path and a small action set
 - [x] File upload through a selected local file and CSS file-input selector.
 - [x] Download triggered by a selected element and saved to a chosen destination.
 - [x] Native Windows file-open and save dialogs exposed through a restricted preload bridge.
-- [ ] Browser dialogs, alerts and confirmations.
+- [x] Handle JavaScript alert, confirm, prompt and beforeunload dialogs from Click actions.
+- [ ] Standalone dialog event listeners and browser popup management.
 - Browser dialogs, alerts and confirmations.
 - Screenshots and page/element screenshots.
 - Cookies, local/session storage and browser settings.

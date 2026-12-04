@@ -20,7 +20,7 @@ const defaults: Record<ActionType, { label: string; config: Record<string, strin
   waitForLoadState: { label: 'Wait for Load State', config: { state: 'load' } },
   waitForElement: { label: 'Wait for Element', config: { selector: 'body', state: 'visible' } },
   waitForUrl: { label: 'Wait for URL', config: { urlPattern: 'https://example.com/**' } },
-  click: { label: 'Click Element', config: { selector: 'button', waitForNavigation: false, navigationWaitUntil: 'domcontentloaded' } },
+  click: { label: 'Click Element', config: { selector: 'button', waitForNavigation: false, navigationWaitUntil: 'domcontentloaded', dialogAction: 'none', dialogPromptText: '' } },
   doubleClick: { label: 'Double Click Element', config: { selector: 'button' } },
   rightClick: { label: 'Right Click Element', config: { selector: 'button' } },
   hover: { label: 'Hover Element', config: { selector: 'button' } },
@@ -113,6 +113,17 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
       const state = node.data.config.state;
       if (state !== undefined && state !== 'domcontentloaded' && state !== 'load' && state !== 'networkidle') {
         throw new Error('Wait for Load State must be domcontentloaded, load or networkidle on node ' + node.id + '.');
+      }
+    }
+    if (node.data.config.dialogAction !== undefined || node.data.config.dialogPromptText !== undefined) {
+      if (node.action !== 'click') throw new Error('JavaScript dialog settings are only supported on Click Element nodes.');
+      const dialogAction = node.data.config.dialogAction;
+      if (dialogAction !== undefined && dialogAction !== 'none' && dialogAction !== 'accept' && dialogAction !== 'dismiss' && dialogAction !== 'prompt') {
+        throw new Error('JavaScript dialog action must be none, accept, dismiss or prompt on node ' + node.id + '.');
+      }
+      const promptText = node.data.config.dialogPromptText;
+      if (promptText !== undefined && typeof promptText !== 'string') {
+        throw new Error('JavaScript prompt response must be text on node ' + node.id + '.');
       }
     }
     if (node.action === 'click' || node.action === 'pressKey' || node.action === 'selectOption') {

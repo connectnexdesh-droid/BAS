@@ -82,7 +82,8 @@
 - [x] File upload through a selected local file and CSS file-input selector
 - [x] Download triggered by a selected element and saved to a chosen destination
 - [x] Native Windows file-open and save dialogs through a restricted preload bridge
-- [ ] Browser dialogs, alerts and confirmations
+- [x] Handle JavaScript alert, confirm, prompt and beforeunload dialogs from Click actions
+- [ ] Standalone dialog event listeners and browser popup management
 - [ ] Native mouse/keyboard input modes, nested frame chains and frame-aware selector picking
 
 ## Current limitations
@@ -93,7 +94,7 @@
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2H — Browser Actions:** add browser dialog handling, nested frame chains, native mouse/keyboard modes and file-upload/download refinements.
+**Phase 2H — Browser Actions:** add standalone dialog event listeners, popup management, nested frame chains and native mouse/keyboard modes.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.

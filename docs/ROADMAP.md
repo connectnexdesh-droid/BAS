@@ -119,7 +119,9 @@ The current runner supports only a single sequential path and a small action set
 - [x] Run the workflow from any selected action, skipping earlier actions while retaining the full workflow definition.
 - [x] Run only the selected action without changing the saved scenario.
 - [ ] Restart execution state from a selected action and preserve step history.
-- Group actions, add comments, bookmarks and searchable action names.
+- [x] Add per-action comments and bookmarks, persisted with the workflow.
+- [x] Search actions by name, action type or comment.
+- [ ] Add collapsible action groups and group-level execution controls.
 - Toolbox grouped by Browser, Logic, Variables, Resources, HTTP, Database, Email, Files and Modules.
 - Function Manager and reusable function calls.
 - Keep an optional graph/flow view for users who prefer it, but do not make an n8n-style graph the only editor.

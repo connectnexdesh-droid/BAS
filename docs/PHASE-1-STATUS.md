@@ -54,6 +54,9 @@
 - [x] Copy/paste individual actions in Scenario view
 - [x] Keyboard shortcuts: Ctrl+C, Ctrl+V, Ctrl+D, Delete/Backspace and Alt+Arrow Up/Down
 - [ ] Multi-select and copy/paste multiple actions as a block
+- [x] Add per-action comments and bookmarks; preserve them in workflow JSON
+- [x] Search actions by name, type or comment
+- [ ] Add collapsible action groups
 - [x] Run from a selected action; earlier actions are skipped without modifying the saved workflow
 - [x] Run only the selected action without modifying the saved workflow
 - [ ] Restart execution state from a selected action and preserve step history
@@ -66,7 +69,7 @@
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2G — Scenario Editor:** add multi-select, block copy/paste, action groups, comments, bookmarks and searchable action names.
+**Phase 2G — Scenario Editor:** add multi-select, block copy/paste and collapsible action groups.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.
@@ -79,3 +82,5 @@
 8. Confirm the application has no Browser Profiles or Proxy Pools navigation or IPC methods.
 9. Copy an action, paste it after another action, and confirm its ID is unique and its settings are preserved.
 10. Confirm shortcuts are ignored while editing text fields and are disabled during run/record sessions.
+11. Add a comment and bookmark to an action, save/reopen the workflow, and confirm both persist.
+12. Search by action name, action type and comment; confirm filtering does not change execution order.

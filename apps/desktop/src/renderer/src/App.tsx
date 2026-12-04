@@ -3,7 +3,7 @@ import { ReactFlow,
   addEdge, Background, BackgroundVariant, Controls, MiniMap, MarkerType,
   useEdgesState, useNodesState, type Connection, type Edge, type Node
 } from '@xyflow/react';
-import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, PanelTopClose, ChevronUp, ChevronDown, Copy, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2 } from 'lucide-react';
+import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, PanelTopClose, ChevronUp, ChevronDown, Copy, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2, Bookmark, Search } from 'lucide-react';
 import {
   ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, ACTION_TIMEOUT_MAX_MS, ACTION_TIMEOUT_MIN_MS,
   RETRYABLE_ACTIONS, TIMED_ACTIONS, WORKFLOW_TIMEOUT_MAX_MS,
@@ -85,6 +85,7 @@ export default function App() {
   const [paused, setPaused] = useState(false);
   const [editorView, setEditorView] = useState<'scenario' | 'flow'>('scenario');
   const [clipboardNode, setClipboardNode] = useState<CanvasNode | null>(null);
+  const [scenarioSearch, setScenarioSearch] = useState('');
   const runIdRef = useRef<string | null>(null);
   const completedRunIdsRef = useRef(new Set<string>());
 
@@ -155,6 +156,17 @@ export default function App() {
       return [];
     }
   }, [currentWorkflow, nodes]);
+
+  const visibleScenarioNodes = useMemo(() => {
+    const query = scenarioSearch.trim().toLocaleLowerCase();
+    if (!query) return scenarioNodes;
+    return scenarioNodes.filter((node) => {
+      const comment = typeof node.data.config.comment === 'string' ? node.data.config.comment : '';
+      return node.data.label.toLocaleLowerCase().includes(query)
+        || node.data.action.toLocaleLowerCase().includes(query)
+        || comment.toLocaleLowerCase().includes(query);
+    });
+  }, [scenarioNodes, scenarioSearch]);
 
   const applyScenarioOrder = (ordered: CanvasNode[], arrange = true) => {
     const positioned = arrange ? ordered.map((node, index) => ({
@@ -615,6 +627,10 @@ export default function App() {
           {editorView === 'scenario' ? (
             <div className="scenario-list">
               <div className="scenario-tools">
+                <div className="scenario-search">
+                  <Search size={13} />
+                  <input type="search" aria-label="Search scenario actions" placeholder="Search actions, types or comments..." value={scenarioSearch} onChange={(event) => setScenarioSearch(event.target.value)} />
+                </div>
                 <span>{clipboardNode ? 'Copied: ' + clipboardNode.data.label : 'Action clipboard is empty'}</span>
                 <button disabled={!clipboardNode || scenarioNodes.length !== nodes.length || running || recording || recordingBusy} onClick={pasteScenarioNode}>
                   <ClipboardPaste size={13} /> Paste action <kbd>Ctrl+V</kbd>
@@ -628,8 +644,11 @@ export default function App() {
                 </div>
               ) : scenarioNodes.length === 0 ? (
                 <div className="empty">Add an action from the Action Library to start building your scenario.</div>
+              ) : visibleScenarioNodes.length === 0 ? (
+                <div className="empty">No actions match “{scenarioSearch}”. Try another name, action type or comment.</div>
               ) : (
-                scenarioNodes.map((node, index) => {
+                visibleScenarioNodes.map((node) => {
+                  const index = scenarioNodes.findIndex((item) => item.id === node.id);
                   const meta = actionButtons.find((item) => item.action === node.data.action);
                   const Icon = meta?.icon ?? Workflow;
                   return (
@@ -637,7 +656,11 @@ export default function App() {
                       <button className="scenario-row-main" onClick={() => setSelectedId((current) => current === node.id ? null : node.id)}>
                         <span className="scenario-index">{index === 0 ? 'START' : String(index).padStart(2, '0')}</span>
                         <span className="scenario-icon"><Icon size={15} /></span>
-                        <span className="scenario-copy"><strong>{node.data.label}</strong><small>{meta?.label ?? node.data.action}{node.data.config.enabled === false ? ' · DISABLED' : ''}</small></span>
+                        <span className="scenario-copy">
+                          <strong>{node.data.label}{node.data.config.bookmarked === true && <Bookmark size={11} className="scenario-bookmark" fill="currentColor" />}</strong>
+                          <small>{meta?.label ?? node.data.action}{node.data.config.enabled === false ? ' · DISABLED' : ''}</small>
+                          {typeof node.data.config.comment === 'string' && node.data.config.comment.trim() !== '' && <small className="scenario-comment">{node.data.config.comment}</small>}
+                        </span>
                       </button>
                       <div className="scenario-controls">
                         <button title="Run from here" aria-label={'Run workflow from ' + node.data.label} disabled={running || recording || recordingBusy} onClick={() => void run(node.id)}><Play size={13} /></button>
@@ -713,6 +736,11 @@ export default function App() {
             <div className="properties">
               <label>Node name<input value={selected.data.label} onChange={(event) => updateSelected('label', event.target.value)} /></label>
               <label>Action type<div className="readonly">{selected.data.action}</div></label>
+              <label>Action comment<textarea rows={3} placeholder="Add a note about what this action does..." value={String(selected.data.config.comment ?? '')} onChange={(event) => updateSelected('comment', event.target.value)} /></label>
+              <label className="toggle-row">
+                <span>Bookmark this action</span>
+                <input type="checkbox" checked={selected.data.config.bookmarked === true} onChange={(event) => updateSelected('bookmarked', event.target.checked)} />
+              </label>
               {configField && <label>{configField === 'url' ? 'Website URL' : configField === 'selector' ? 'CSS selector' : configField === 'tabName' ? 'Tab name' : configField === 'durationMs' ? 'Duration (ms)' : 'Log message'}
                 {configField === 'message' ? <textarea value={String(selected.data.config[configField] ?? '')} onChange={(event) => updateSelected(configField, event.target.value)} />
                   : configField === 'selector' ? <div className="selector-field-row">

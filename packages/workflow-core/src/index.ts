@@ -92,6 +92,15 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
         throw new Error('Config value "' + key + '" must be a finite number.');
       }
     }
+    const comment = node.data.config.comment;
+    if (comment !== undefined && typeof comment !== 'string') {
+      throw new Error('Action comment must be text on node ' + node.id + '.');
+    }
+    const bookmarked = node.data.config.bookmarked;
+    if (bookmarked !== undefined && typeof bookmarked !== 'boolean') {
+      throw new Error('Action bookmark must be true or false on node ' + node.id + '.');
+    }
+
     const enabled = node.data.config.enabled;
     if (enabled !== undefined && typeof enabled !== 'boolean') {
       throw new Error('Action enabled must be true or false on node ' + node.id + '.');

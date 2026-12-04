@@ -165,3 +165,15 @@ footer span:first-child { color: #66cba6; }
 @media (max-width: 1150px) {
   .scenario-tools, .scenario-tip, .scenario-shortcuts { max-width:100%; }
 }
+
+/* Phase 2G: searchable actions, comments and bookmarks */
+.scenario-tools { flex-wrap:wrap; }
+.scenario-search { min-width:190px; max-width:300px; height:30px; flex:1 1 220px; display:flex; align-items:center; gap:7px; padding:0 8px; border:1px solid #2e425f; border-radius:5px; color:#8197b8; background:#101d30; }
+.scenario-search input { width:100%; min-width:0; border:0; outline:0; color:#dce7f6; background:transparent; font-size:9px; }
+.scenario-search input::placeholder { color:#687c98; }
+.scenario-copy strong { display:flex; align-items:center; gap:6px; }
+.scenario-bookmark { flex:0 0 auto; color:#e5bd6d; }
+.scenario-copy .scenario-comment { max-width:420px; overflow:hidden; color:#8295b1; font:8px 'Segoe UI',sans-serif; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width: 1150px) {
+  .scenario-search { max-width:none; flex-basis:100%; }
+}

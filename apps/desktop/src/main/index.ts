@@ -227,9 +227,20 @@ function normalizeRecordedAction(input: unknown): RecordedAction | null {
   const candidate = input as Record<string, unknown>;
   if (!candidate.config || typeof candidate.config !== 'object' || Array.isArray(candidate.config)) return null;
   const config = candidate.config as Record<string, unknown>;
+
+  if (candidate.action === 'openUrl') {
+    if (typeof config.url !== 'string' || config.url.length > 2048) return null;
+    try {
+      const url = new URL(config.url);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+      return { action: 'openUrl', label: 'Open URL', config: { url: url.toString() } };
+    } catch {
+      return null;
+    }
+  }
+
   const selector = typeof config.selector === 'string' ? config.selector.trim() : '';
   if (!selector || selector.length > 500) return null;
-
   if (candidate.action === 'click') {
     return { action: 'click', label: 'Click Element', config: { selector } };
   }
@@ -240,16 +251,6 @@ function normalizeRecordedAction(input: unknown): RecordedAction | null {
   if (candidate.action === 'selectOption') {
     if (typeof config.value !== 'string' || config.value.length > 500) return null;
     return { action: 'selectOption', label: 'Select Option', config: { selector, value: config.value } };
-  }
-  if (candidate.action === 'openUrl') {
-    if (typeof config.url !== 'string' || config.url.length > 2048) return null;
-    try {
-      const url = new URL(config.url);
-      if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
-      return { action: 'openUrl', label: 'Open URL', config: { url: url.toString() } };
-    } catch {
-      return null;
-    }
   }
   return null;
 }

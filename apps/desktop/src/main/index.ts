@@ -336,8 +336,24 @@ function summarizeProxyPool(pool: StoredProxyPool): ProxyPoolSummary {
 }
 function summarizePoolAssignment(profileId: string, assignment: StoredProxyPoolAssignment | undefined, pool: StoredProxyPool | undefined): ProxyPoolAssignmentSummary | null {
   if (!assignment || !pool) return null;
-  const activeProxy = pool.proxies.find((proxy) => proxy.id === assignment.currentProxyId)
-    ?? pool.proxies.find((proxy) => proxy.enabled);
+  const enabled = pool.proxies.filter((proxy) => proxy.enabled);
+  const eligible = enabled.filter((proxy) => proxy.healthStatus !== 'failed');
+  let activeProxy: StoredPoolProxy | undefined;
+  if (assignment.strategy === 'round-robin') {
+    activeProxy = eligible.length ? eligible[assignment.nextIndex % eligible.length] : undefined;
+  } else if (assignment.strategy === 'failover') {
+    const current = enabled.find((proxy) => proxy.id === assignment.currentProxyId);
+    if (current && current.healthStatus !== 'failed') {
+      activeProxy = current;
+    } else {
+      const healthy = enabled.filter((proxy) => proxy.healthStatus === 'healthy');
+      const candidates = healthy.length ? healthy : enabled.filter((proxy) => proxy.healthStatus === 'unknown');
+      activeProxy = candidates.length ? candidates[assignment.nextIndex % candidates.length] : undefined;
+    }
+  } else {
+    const current = enabled.find((proxy) => proxy.id === assignment.currentProxyId);
+    activeProxy = current?.healthStatus === 'failed' ? undefined : current ?? eligible[0];
+  }
   return {
     profileId,
     poolId: pool.id,

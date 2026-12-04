@@ -69,7 +69,9 @@ The runner accepts local or cloud. Local is implemented. Cloud deliberately retu
 - Phase 1: desktop shell, visual canvas, workflow JSON, local Playwright actions, execution logs.
 - Phase 2A: persistent profiles, profile management, safe sequential workflow validation.
 - Phase 2B: browser recorder and selector picker implemented.
-- Phase 2C: multi-tab recorder controls and named-tab workflow actions implemented.\n- Phase 2D: per-profile HTTP/HTTPS/SOCKS5 proxy configuration, connection testing and encrypted credential storage implemented.\n- Phase 2E: encrypted proxy pools, health checks, per-profile assignment, sticky/round-robin/failover selection and manual next-launch rotation implemented.
+- Phase 2C: multi-tab recorder controls and named-tab workflow actions implemented.
+- Phase 2D: per-profile HTTP/HTTPS/SOCKS5 proxy configuration, connection testing and encrypted credential storage implemented.
+- Phase 2E: encrypted proxy pools, health checks, per-profile assignment, sticky/round-robin/failover selection and manual next-launch rotation implemented.
 - Phase 3: conditions, loops, variables, data tables, reusable subflows, permissioned JavaScript sandbox.
 - Phase 4: API, PostgreSQL, authentication, Redis/BullMQ, cloud workers, concurrency and usage metering.
 - Phase 5: credential vault, signed installer, auto-update, billing, licensing, observability, audit events and security review.

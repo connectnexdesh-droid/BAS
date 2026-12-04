@@ -81,6 +81,7 @@ const recorderInitScript = String.raw`
   };
   window.addEventListener('focus', reportTabFocus);
   document.addEventListener('visibilitychange', reportTabFocus);
+  reportTabFocus();
   document.addEventListener('click', (event) => {
     if (window.__basPickingSelector) return;
     const target = event.target;
@@ -470,6 +471,7 @@ function registerIpc(): void {
       const pages = context.pages();
       if (pages.length === 0) pages.push(await context.newPage());
       pages.forEach((page) => attachRecorderPage(session, page, false));
+      await Promise.all(pages.map((page) => page.evaluate(recorderInitScript).catch(() => undefined)));
       context.on('page', (page) => attachRecorderPage(session, page, true));
       await publishRecorderTabs(session);
       return { profileId: requestedProfileId };

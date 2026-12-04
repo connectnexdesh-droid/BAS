@@ -18,6 +18,8 @@ BAS Studio is a Windows-first hybrid browser automation platform. It is being de
 - Per-profile HTTP, HTTPS and SOCKS5 proxy configuration
 - Proxy connection testing and bypass rules
 - Proxy credentials encrypted with the operating system secure-storage service
+- Encrypted proxy pools with per-profile sticky, round-robin and failover rotation
+- Proxy health checks, manual next-session rotation and failed-endpoint exclusion
 - Workflow actions for named tabs: New Tab, Switch Tab and Close Tab
 - Password, one-time-code and other sensitive credential fields are excluded from recording
 - One active workflow per profile to avoid Chromium user-data directory conflicts
@@ -52,7 +54,7 @@ The NSIS installer is generated in apps/desktop/release.
 
 Start, Open URL, Click Element, Type Text, Select Option, New Tab, Switch Tab, Close Tab, Wait, Screenshot, and Log.
 
-Phase 2A adds persistent local browser profiles. Phase 2B adds a visible Chromium recorder and selector picker. Phase 2C adds live tab management and named-tab workflow actions. Phase 2D adds per-profile proxy settings, connection testing and encrypted credential storage. Each profile has its own Chromium user-data directory. A profile can execute one workflow at a time; select a different profile to run another local workflow concurrently.
+Phase 2A adds persistent local browser profiles. Phase 2B adds a visible Chromium recorder and selector picker. Phase 2C adds live tab management and named-tab workflow actions. Phase 2D adds per-profile proxy settings, connection testing and encrypted credential storage. Phase 2E adds encrypted proxy pools, health checks, profile assignments and sticky, round-robin or failover selection at each new browser launch. Each profile has its own Chromium user-data directory. A profile can execute one workflow at a time; select a different profile to run another local workflow concurrently.
 
 The recorder supports navigation, button/link clicks, text entry and single-select dropdowns. The selector picker highlights page elements and applies the selected CSS selector to the active node. The recorder tab strip can create, focus and close tabs; tab changes are captured as named workflow actions. Workflow runs can create, switch between and close named tabs. Captured steps are appended to the current workflow as editable nodes. The current workflow executor intentionally supports a single sequential path. Branching, merges, cycles, conditions, loops and parallel execution are rejected instead of being run in an ambiguous order.
 
@@ -63,7 +65,7 @@ The recorder supports navigation, button/link clicks, text entry and single-sele
 
 ## Local profile data
 
-Profile metadata and browser data are stored under the Electron application user-data directory in the browser-profiles folder. Proxy settings are stored separately in an encrypted file using Electron safeStorage (Windows DPAPI on Windows); saved credentials are never returned to the renderer. The Default profile cannot be deleted. Deleting another profile permanently removes its local browser data and proxy assignment. This is scoped proxy credential storage, not a general-purpose password manager.
+Profile metadata and browser data are stored under the Electron application user-data directory in the browser-profiles folder. Direct proxy settings and proxy pools are stored in separate encrypted files using Electron safeStorage (Windows DPAPI on Windows); saved credentials are never returned to the renderer. Proxy-pool assignments override direct profile proxy settings until the pool is unassigned. The Default profile cannot be deleted. Deleting another profile permanently removes its local browser data and proxy assignment. This is scoped proxy credential storage, not a general-purpose password manager.
 
 ## Repository layout
 

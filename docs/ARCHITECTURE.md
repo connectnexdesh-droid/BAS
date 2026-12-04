@@ -50,6 +50,15 @@ A workflow stores metadata, action nodes, positions, configuration, and directed
 - The connection test uses a temporary headless Chromium process and a public HTTPS test page; it does not open or mutate the profile's persistent browser data.
 - Deleting a profile also removes its proxy assignment. Proxy settings cannot be edited while that profile is reserved by a recorder or workflow.
 
+## Proxy pools and rotation (Phase 2E)
+- Proxy pools are stored in a separate encrypted application-data file using Electron safeStorage; proxy endpoint credentials remain in the main process and are never sent to the renderer.
+- The pool manager enforces a maximum of 20 pools and 25 endpoints per pool, validates all endpoint input in the main process, and preserves saved credentials when an endpoint is edited without entering new credentials.
+- A browser profile can be assigned one pool and a strategy: Sticky retains the selected endpoint, Round-robin advances on each new browser launch, and Failover retains the current endpoint until a health check marks it failed, then selects a known healthy endpoint (or an untested endpoint if no healthy result exists).
+- Manual rotation changes the selected endpoint for the next browser launch. Running Chromium sessions are not hot-swapped; a session must be stopped and restarted to use the new endpoint.
+- Health checks launch temporary headless Chromium instances in batches of three, test enabled endpoints against a public HTTPS test page, and persist status, response latency and a sanitized error message. Results are merged only when the endpoint configuration has not changed during the check.
+- Pool changes and assignments are blocked while a profile using that pool is running. Deleting a pool unassigns profiles; deleting a profile removes its pool assignment.
+- When a pool is assigned, it takes precedence over the profile's direct proxy setting. Unassigning restores the direct proxy behavior.
+
 ## Workflow execution semantics
 The current engine supports a single sequential path from Start. It rejects branching, merges, disconnected nodes and cycles. This is deliberate: topological sorting alone can produce misleading execution order for a branched graph when conditions and branch semantics do not yet exist.
 
@@ -60,7 +69,7 @@ The runner accepts local or cloud. Local is implemented. Cloud deliberately retu
 - Phase 1: desktop shell, visual canvas, workflow JSON, local Playwright actions, execution logs.
 - Phase 2A: persistent profiles, profile management, safe sequential workflow validation.
 - Phase 2B: browser recorder and selector picker implemented.
-- Phase 2C: multi-tab recorder controls and named-tab workflow actions implemented.\n- Phase 2D: per-profile HTTP/HTTPS/SOCKS5 proxy configuration, connection testing and encrypted credential storage implemented. Next: proxy rotation policies, retries and cancellation.
+- Phase 2C: multi-tab recorder controls and named-tab workflow actions implemented.\n- Phase 2D: per-profile HTTP/HTTPS/SOCKS5 proxy configuration, connection testing and encrypted credential storage implemented.\n- Phase 2E: encrypted proxy pools, health checks, per-profile assignment, sticky/round-robin/failover selection and manual next-launch rotation implemented.
 - Phase 3: conditions, loops, variables, data tables, reusable subflows, permissioned JavaScript sandbox.
 - Phase 4: API, PostgreSQL, authentication, Redis/BullMQ, cloud workers, concurrency and usage metering.
 - Phase 5: credential vault, signed installer, auto-update, billing, licensing, observability, audit events and security review.

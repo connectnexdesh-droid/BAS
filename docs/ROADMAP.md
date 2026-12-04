@@ -108,11 +108,12 @@ The current runner supports only a single sequential path and a small action set
 
 - [x] Make the ordered Scenario/Action list the primary authoring view.
 - [x] Keep an optional graph/flow view for users who prefer it.
-- [x] Append actions from the Action Library directly to the end of the scenario.
+- [x] Append actions from the Action Library; insert after the selected action when one is selected.
+- [x] Record browser actions and insert them after the selected action in Scenario view.
 - [x] Move actions up/down while preserving the execution sequence.
 - [x] Duplicate and delete actions while protecting the required Start action.
-- [ ] Record browser actions and insert them at the selected position.
-- [ ] Disable/enable actions and support copy/paste.
+- [x] Disable/enable individual actions; disabled actions are logged and skipped by the runtime.
+- [ ] Copy/paste actions and support clipboard shortcuts.
 - [ ] Run current action, run from selected action and restart execution state.
 - Group actions, add comments, bookmarks and searchable action names.
 - Toolbox grouped by Browser, Logic, Variables, Resources, HTTP, Database, Email, Files and Modules.

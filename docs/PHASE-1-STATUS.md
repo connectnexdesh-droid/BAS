@@ -45,10 +45,12 @@
 ## Phase 2G — Scenario Editor foundation
 - [x] Ordered Scenario list is the default authoring view
 - [x] Optional Flow canvas remains available
-- [x] Append actions from the Action Library in Scenario view
+- [x] Append actions from the Action Library; insert after the selected action
+- [x] Insert recorded browser actions after the selected action in Scenario view
 - [x] Reorder actions without breaking the single execution path
 - [x] Duplicate and delete actions; protect the required Start node
-- [ ] Disable/enable actions, copy/paste and insertion at selected position
+- [x] Enable/disable actions; disabled steps are skipped and logged
+- [ ] Copy/paste actions and keyboard shortcuts
 - [ ] Run current action and run from selected action
 
 ## Current limitations

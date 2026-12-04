@@ -146,3 +146,9 @@ footer span:first-child { color: #66cba6; }
   .scenario-row { gap:7px; }
   .scenario-controls button { width:25px; height:25px; }
 }
+
+/* Phase 2G: action enable/disable */
+.scenario-row.disabled { opacity:.58; background:#0f1928; }
+.scenario-row.disabled .scenario-copy strong { color:#9aa8bc; text-decoration:line-through; }
+.properties .toggle-row { flex-direction:row; align-items:center; justify-content:space-between; gap:10px; }
+.properties .toggle-row input { width:15px; height:15px; margin:0; accent-color:#6d9cff; }

@@ -88,6 +88,14 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
       });
 
       for (const node of nodes) {
+        await control.checkpoint();
+        if (node.data.config.enabled === false) {
+          emitLog(emit, 'info', 'Skipped disabled action: ' + node.data.label, node.id);
+          executedNodes += 1;
+          control.markStepCompleted();
+          await control.checkpoint();
+          continue;
+        }
         const timeoutMs = number(node, 'timeoutMs', ACTION_TIMEOUT_DEFAULT_MS);
         const retryCount = RETRYABLE_ACTIONS.includes(node.action)
           ? Math.min(ACTION_RETRY_MAX, Math.max(0, number(node, 'retryCount', 0)))

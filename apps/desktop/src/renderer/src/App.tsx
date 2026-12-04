@@ -142,11 +142,11 @@ export default function App() {
     }
   }, [currentWorkflow, nodes]);
 
-  const applyScenarioOrder = (ordered: CanvasNode[]) => {
-    const positioned = ordered.map((node, index) => ({
+  const applyScenarioOrder = (ordered: CanvasNode[], arrange = true) => {
+    const positioned = arrange ? ordered.map((node, index) => ({
       ...node,
       position: { x: 150 + index * 230, y: 170 }
-    }));
+    })) : ordered;
     setNodes(positioned);
     setEdges(positioned.slice(1).map((node, index) => ({
       id: 'edge-' + crypto.randomUUID(),
@@ -210,7 +210,11 @@ export default function App() {
         setStatus('This workflow has disconnected actions. Switch to Flow view and connect them before adding to the scenario.');
         return;
       }
-      applyScenarioOrder([...scenarioNodes, node]);
+      const selectedIndex = scenarioNodes.findIndex((item) => item.id === selectedId);
+      const insertAt = selectedIndex >= 0 ? selectedIndex + 1 : scenarioNodes.length;
+      const ordered = [...scenarioNodes];
+      ordered.splice(insertAt, 0, node);
+      applyScenarioOrder(ordered);
     } else {
       setNodes((items) => [...items, node]);
     }
@@ -218,7 +222,7 @@ export default function App() {
     setStatus(definition.data.label + ' added');
   };
 
-  const updateSelected = (key: string, value: string | number) => {
+  const updateSelected = (key: string, value: string | number | boolean) => {
     if (!selectedId) return;
     setNodes((items) => items.map((node) => {
       if (node.id !== selectedId) return node;
@@ -272,8 +276,19 @@ export default function App() {
       previousId = node.id;
     });
 
-    setNodes((items) => [...items, ...addedNodes]);
-    setEdges((items) => [...items, ...addedEdges]);
+    if (editorView === 'scenario') {
+      const orderedCanvas = order
+        .map((definition) => nodes.find((node) => node.id === definition.id))
+        .filter((node): node is CanvasNode => node !== undefined);
+      const selectedIndex = orderedCanvas.findIndex((node) => node.id === selectedId);
+      const insertAt = selectedIndex >= 0 ? selectedIndex + 1 : orderedCanvas.length;
+      const next = [...orderedCanvas];
+      next.splice(insertAt, 0, ...addedNodes);
+      applyScenarioOrder(next);
+    } else {
+      setNodes((items) => [...items, ...addedNodes]);
+      setEdges((items) => [...items, ...addedEdges]);
+    }
     setSelectedId(addedNodes[addedNodes.length - 1].id);
   };
 
@@ -535,11 +550,11 @@ export default function App() {
                   const meta = actionButtons.find((item) => item.action === node.data.action);
                   const Icon = meta?.icon ?? Workflow;
                   return (
-                    <div className={'scenario-row' + (selectedId === node.id ? ' selected' : '')} key={node.id}>
-                      <button className="scenario-row-main" onClick={() => setSelectedId(node.id)}>
+                    <div className={'scenario-row' + (selectedId === node.id ? ' selected' : '') + (node.data.config.enabled === false ? ' disabled' : '')} key={node.id}>
+                      <button className="scenario-row-main" onClick={() => setSelectedId((current) => current === node.id ? null : node.id)}>
                         <span className="scenario-index">{index === 0 ? 'START' : String(index).padStart(2, '0')}</span>
                         <span className="scenario-icon"><Icon size={15} /></span>
-                        <span className="scenario-copy"><strong>{node.data.label}</strong><small>{meta?.label ?? node.data.action}</small></span>
+                        <span className="scenario-copy"><strong>{node.data.label}</strong><small>{meta?.label ?? node.data.action}{node.data.config.enabled === false ? ' · DISABLED' : ''}</small></span>
                       </button>
                       <div className="scenario-controls">
                         <button title="Move up" aria-label={'Move ' + node.data.label + ' up'} disabled={index <= 1} onClick={() => moveScenarioNode(node.id, -1)}><ChevronUp size={14} /></button>
@@ -551,7 +566,7 @@ export default function App() {
                   );
                 })
               )}
-              <div className="scenario-tip">Select an action to edit its properties. Use the Action Library to append new steps. The Flow view remains available for visual connections.</div>
+              <div className="scenario-tip">Select an action to insert new steps immediately after it; click the selected action again to clear selection and append to the end. Use the Flow view for visual connections.</div>
             </div>
           ) : (
             <div className="flow-area">
@@ -623,6 +638,12 @@ export default function App() {
                   ? <input type="url" placeholder="https://example.com" value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} />
                   : <textarea value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} />}
               </label>}
+              {selected.data.action !== 'start' && (
+                <label className="toggle-row">
+                  <span>Enable this action</span>
+                  <input type="checkbox" checked={selected.data.config.enabled !== false} onChange={(event) => updateSelected('enabled', event.target.checked)} />
+                </label>
+              )}
               {selected.data.action !== 'start' && (
                 <label>On action failure
                   <select

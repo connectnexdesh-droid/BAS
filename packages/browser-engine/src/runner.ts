@@ -1,4 +1,4 @@
-import { getExecutionOrder, validateWorkflow } from '@bas/workflow-core';
+import { getExecutionOrder, validateControlFlowStructure, validateWorkflow } from '@bas/workflow-core';
 import type { ExecutionResult, ExecutionTarget, WorkflowDefinition } from '@bas/workflow-core';
 import { CloudRuntimeAdapter } from './cloud-runtime';
 import { LocalPlaywrightRuntime } from './local-runtime';
@@ -36,6 +36,7 @@ export class WorkflowRunner {
       if (endIndex < 0) throw new Error('The selected end action is not part of this workflow.');
       if (endIndex < startIndex) throw new Error('The selected end action must not come before the selected start action.');
       const runNodes = orderedNodes.slice(startIndex, endIndex + 1);
+      validateControlFlowStructure(runNodes);
       control.start(workflow.execution?.timeoutMs ?? 0);
       if (startIndex > 0 || endIndex < orderedNodes.length - 1) {
         const skippedBefore = startIndex;

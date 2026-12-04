@@ -7,6 +7,7 @@ export const ACTION_TIMEOUT_MIN_MS = 100;
 export const ACTION_TIMEOUT_MAX_MS = 120_000;
 export const ACTION_RETRY_MAX = 3;
 export const WORKFLOW_TIMEOUT_MAX_MS = 86_400_000;
+export const CONTROL_FLOW_ACTIONS: readonly ActionType[] = ['if', 'else', 'endIf', 'switch', 'case', 'defaultCase', 'endSwitch'];
 export const TIMED_ACTIONS: readonly ActionType[] = [
   'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'waitForElement', 'waitForUrl', 'waitForNavigation', 'waitForPopup', 'uploadFile', 'downloadFile', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'pressKey', 'dragDrop', 'typeText', 'selectOption', 'newTab', 'screenshot'
 ];
@@ -44,6 +45,13 @@ const defaults: Record<ActionType, { label: string; config: Record<string, strin
   wait: { label: 'Wait', config: { durationMs: 1000 } },
   screenshot: { label: 'Screenshot', config: {} },
   setVariable: { label: 'Set Variable', config: { variableName: '', valueMode: 'literal', value: '', expression: '1 + 1' } },
+  if: { label: 'If Condition', config: { expression: 'true' } },
+  else: { label: 'Else', config: {} },
+  endIf: { label: 'End If', config: {} },
+  switch: { label: 'Switch', config: { expression: 'status' } },
+  case: { label: 'Case', config: { expression: "'success'" } },
+  defaultCase: { label: 'Default Case', config: {} },
+  endSwitch: { label: 'End Switch', config: {} },
   log: { label: 'Log', config: { message: 'Workflow step completed.' } }
 };
 
@@ -131,7 +139,7 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
 
   const ids = new Set<string>();
   let starts = 0;
-  const actions: ActionType[] = ['start', 'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'waitForElement', 'waitForUrl', 'waitForNavigation', 'waitForPopup', 'listenForDialog', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'pressKey', 'dragDrop', 'scroll', 'typeText', 'selectOption', 'newTab', 'switchTab', 'closeTab', 'wait', 'screenshot', 'setVariable', 'log'];
+  const actions: ActionType[] = ['start', 'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'waitForElement', 'waitForUrl', 'waitForNavigation', 'waitForPopup', 'listenForDialog', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'pressKey', 'dragDrop', 'scroll', 'typeText', 'selectOption', 'newTab', 'switchTab', 'closeTab', 'wait', 'screenshot', 'setVariable', 'if', 'else', 'endIf', 'switch', 'case', 'defaultCase', 'endSwitch', 'log'];
   for (const node of workflow.nodes) {
     if (!node || typeof node.id !== 'string' || !node.id.trim() || ids.has(node.id)) throw new Error('Node IDs must be present and unique.');
     ids.add(node.id);
@@ -150,6 +158,15 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
       if (typeof value === 'number' && !Number.isFinite(value)) {
         throw new Error('Config value "' + key + '" must be a finite number.');
       }
+    }
+    if (node.action === 'if' || node.action === 'switch' || node.action === 'case') {
+      const expression = node.data.config.expression;
+      if (typeof expression !== 'string' || !expression.trim() || expression.length > 2048) {
+        throw new Error('Control-flow expression must contain 1–2,048 characters on node ' + node.id + '.');
+      }
+    }
+    if (CONTROL_FLOW_ACTIONS.includes(node.action) && node.data.config.enabled === false) {
+      throw new Error('Control-flow markers cannot be disabled because they define workflow structure: ' + node.id + '.');
     }
     if (node.action === 'setVariable') {
       const variableName = node.data.config.variableName;
@@ -401,5 +418,53 @@ export function getExecutionOrder(workflow: WorkflowDefinition): WorkflowNodeDef
   if (ordered.length !== workflow.nodes.length) {
     throw new Error('Every action must be connected to Start in one continuous sequence. Disconnected nodes and cycles are not supported yet.');
   }
+  validateControlFlowStructure(ordered);
   return ordered;
+}
+
+/** Validates balanced, properly nested If/Else and Switch/Case blocks. */
+export function validateControlFlowStructure(nodes: WorkflowNodeDefinition[]): void {
+  const stack: Array<{ type: 'if' | 'switch'; elseSeen: boolean; defaultSeen: boolean }> = [];
+  for (const node of nodes) {
+    const current = stack[stack.length - 1];
+    switch (node.action) {
+      case 'if':
+        stack.push({ type: 'if', elseSeen: false, defaultSeen: false });
+        break;
+      case 'else':
+        if (!current || current.type !== 'if' || current.elseSeen) {
+          throw new Error('Else must appear once inside its matching If block: ' + node.id + '.');
+        }
+        current.elseSeen = true;
+        break;
+      case 'endIf':
+        if (!current || current.type !== 'if') throw new Error('End If has no matching If block: ' + node.id + '.');
+        stack.pop();
+        break;
+      case 'switch':
+        stack.push({ type: 'switch', elseSeen: false, defaultSeen: false });
+        break;
+      case 'case':
+        if (!current || current.type !== 'switch' || current.defaultSeen) {
+          throw new Error('Case must appear inside a Switch and before Default Case: ' + node.id + '.');
+        }
+        break;
+      case 'defaultCase':
+        if (!current || current.type !== 'switch' || current.defaultSeen) {
+          throw new Error('Default Case must appear at most once inside its matching Switch: ' + node.id + '.');
+        }
+        current.defaultSeen = true;
+        break;
+      case 'endSwitch':
+        if (!current || current.type !== 'switch') throw new Error('End Switch has no matching Switch block: ' + node.id + '.');
+        stack.pop();
+        break;
+      default:
+        break;
+    }
+  }
+  if (stack.length > 0) {
+    const openBlock = stack[stack.length - 1];
+    throw new Error('Workflow contains an unclosed ' + (openBlock?.type === 'if' ? 'If' : 'Switch') + ' block. Add its matching End marker.');
+  }
 }

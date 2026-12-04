@@ -3,7 +3,7 @@ import { ReactFlow,
   addEdge, Background, BackgroundVariant, Controls, MiniMap, MarkerType,
   useEdgesState, useNodesState, type Connection, type Edge, type Node
 } from '@xyflow/react';
-import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, PanelTopClose, ChevronUp, ChevronDown, Copy, Trash2 } from 'lucide-react';
+import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, PanelTopClose, ChevronUp, ChevronDown, Copy, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2 } from 'lucide-react';
 import {
   ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, ACTION_TIMEOUT_MAX_MS, ACTION_TIMEOUT_MIN_MS,
   RETRYABLE_ACTIONS, TIMED_ACTIONS, WORKFLOW_TIMEOUT_MAX_MS,
@@ -24,6 +24,19 @@ function fromWorkflow(nodes: WorkflowNodeDefinition[]): CanvasNode[] {
     id: node.id, type: 'default', position: node.position,
     data: { label: node.data.label, action: node.action, config: { ...node.data.config } }
   }));
+}
+
+function cloneCanvasNode(source: CanvasNode): CanvasNode {
+  return {
+    ...source,
+    id: 'node-' + crypto.randomUUID(),
+    position: { ...source.position },
+    data: {
+      ...source.data,
+      label: source.data.label + ' copy',
+      config: { ...source.data.config }
+    }
+  };
 }
 
 function toWorkflow(name: string, nodes: CanvasNode[], edges: Edge[], base: WorkflowDefinition): WorkflowDefinition {
@@ -71,6 +84,7 @@ export default function App() {
   const [recordingTabs, setRecordingTabs] = useState<RecorderTab[]>([]);
   const [paused, setPaused] = useState(false);
   const [editorView, setEditorView] = useState<'scenario' | 'flow'>('scenario');
+  const [clipboardNode, setClipboardNode] = useState<CanvasNode | null>(null);
   const runIdRef = useRef<string | null>(null);
   const completedRunIdsRef = useRef(new Set<string>());
 
@@ -172,15 +186,7 @@ export default function App() {
     const index = ordered.findIndex((node) => node.id === nodeId);
     const source = ordered[index];
     if (!source || source.data.action === 'start') return;
-    const duplicate: CanvasNode = {
-      ...source,
-      id: 'node-' + crypto.randomUUID(),
-      data: {
-        ...source.data,
-        label: source.data.label + ' copy',
-        config: { ...source.data.config }
-      }
-    };
+    const duplicate = cloneCanvasNode(source);
     ordered.splice(index + 1, 0, duplicate);
     applyScenarioOrder(ordered);
     setSelectedId(duplicate.id);
@@ -193,6 +199,33 @@ export default function App() {
     applyScenarioOrder(scenarioNodes.filter((node) => node.id !== nodeId));
     if (selectedId === nodeId) setSelectedId(null);
     setStatus(source.data.label + ' deleted');
+  };
+
+  const copyScenarioNode = (nodeId: string) => {
+    const source = scenarioNodes.find((node) => node.id === nodeId);
+    if (!source || source.data.action === 'start') return;
+    setClipboardNode({
+      ...source,
+      position: { ...source.position },
+      data: { ...source.data, config: { ...source.data.config } }
+    });
+    setStatus(source.data.label + ' copied. Paste it with Ctrl+V.');
+  };
+
+  const pasteScenarioNode = () => {
+    if (!clipboardNode) return;
+    if (scenarioNodes.length !== nodes.length) {
+      setStatus('Cannot paste into a branched or disconnected workflow. Repair the sequence in Flow view first.');
+      return;
+    }
+    const selectedIndex = scenarioNodes.findIndex((node) => node.id === selectedId);
+    const insertAt = selectedIndex >= 0 ? Math.max(1, selectedIndex + 1) : scenarioNodes.length;
+    const pasted = cloneCanvasNode(clipboardNode);
+    const ordered = [...scenarioNodes];
+    ordered.splice(insertAt, 0, pasted);
+    applyScenarioOrder(ordered);
+    setSelectedId(pasted.id);
+    setStatus(clipboardNode.data.label + ' pasted');
   };
 
   const addAction = (action: ActionType) => {
@@ -472,6 +505,48 @@ export default function App() {
   const supportsTimeout = selected ? TIMED_ACTIONS.includes(selected.data.action) : false;
   const supportsRetries = selected ? RETRYABLE_ACTIONS.includes(selected.data.action) : false;
 
+  useEffect(() => {
+    const handleScenarioShortcut = (event: KeyboardEvent) => {
+      if (editorView !== 'scenario' || running || recording || recordingBusy) return;
+      const targetElement = event.target;
+      if (targetElement instanceof HTMLElement && (
+        targetElement.isContentEditable
+        || targetElement.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]')
+      )) return;
+
+      const key = event.key.toLowerCase();
+      const modifier = event.ctrlKey || event.metaKey;
+      const activeNode = scenarioNodes.find((node) => node.id === selectedId);
+      if (modifier && key === 'c' && activeNode && activeNode.data.action !== 'start') {
+        event.preventDefault();
+        copyScenarioNode(activeNode.id);
+        return;
+      }
+      if (modifier && key === 'v' && clipboardNode) {
+        event.preventDefault();
+        pasteScenarioNode();
+        return;
+      }
+      if (modifier && key === 'd' && activeNode && activeNode.data.action !== 'start') {
+        event.preventDefault();
+        duplicateScenarioNode(activeNode.id);
+        return;
+      }
+      if ((key === 'delete' || key === 'backspace') && activeNode && activeNode.data.action !== 'start') {
+        event.preventDefault();
+        deleteScenarioNode(activeNode.id);
+        return;
+      }
+      if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown') && activeNode) {
+        event.preventDefault();
+        moveScenarioNode(activeNode.id, event.key === 'ArrowUp' ? -1 : 1);
+      }
+    };
+
+    window.addEventListener('keydown', handleScenarioShortcut);
+    return () => window.removeEventListener('keydown', handleScenarioShortcut);
+  });
+
   return (
     <div className="app">
       <header className="topbar">
@@ -539,6 +614,12 @@ export default function App() {
           </div>
           {editorView === 'scenario' ? (
             <div className="scenario-list">
+              <div className="scenario-tools">
+                <span>{clipboardNode ? 'Copied: ' + clipboardNode.data.label : 'Action clipboard is empty'}</span>
+                <button disabled={!clipboardNode || scenarioNodes.length !== nodes.length || running || recording || recordingBusy} onClick={pasteScenarioNode}>
+                  <ClipboardPaste size={13} /> Paste action <kbd>Ctrl+V</kbd>
+                </button>
+              </div>
               {scenarioNodes.length !== nodes.length ? (
                 <div className="scenario-invalid">
                   <AlertCircle size={17} />
@@ -563,14 +644,18 @@ export default function App() {
                         <button title="Run only this action" aria-label={'Run only ' + node.data.label} disabled={running || recording || recordingBusy || node.data.action === 'start'} onClick={() => void run(node.id, node.id)}><StepForward size={13} /></button>
                         <button title="Move up" aria-label={'Move ' + node.data.label + ' up'} disabled={index <= 1} onClick={() => moveScenarioNode(node.id, -1)}><ChevronUp size={14} /></button>
                         <button title="Move down" aria-label={'Move ' + node.data.label + ' down'} disabled={index === 0 || index >= scenarioNodes.length - 1} onClick={() => moveScenarioNode(node.id, 1)}><ChevronDown size={14} /></button>
-                        <button title="Duplicate action" aria-label={'Duplicate ' + node.data.label} disabled={index === 0} onClick={() => duplicateScenarioNode(node.id)}><Copy size={13} /></button>
+                        <button title="Copy action" aria-label={'Copy ' + node.data.label} disabled={index === 0} onClick={() => copyScenarioNode(node.id)}><ClipboardCopy size={13} /></button>
+                        <button title="Duplicate action" aria-label={'Duplicate ' + node.data.label} disabled={index === 0} onClick={() => duplicateScenarioNode(node.id)}><CopyPlus size={13} /></button>
                         <button title="Delete action" aria-label={'Delete ' + node.data.label} disabled={index === 0} onClick={() => deleteScenarioNode(node.id)}><Trash2 size={13} /></button>
                       </div>
                     </div>
                   );
                 })
               )}
-              <div className="scenario-tip">Select an action to insert new steps immediately after it; click the selected action again to clear selection and append to the end. Use the play control to run from any step. The Flow view remains available.</div>
+              <div className="scenario-tip">Select an action to insert or paste steps immediately after it; click it again to clear selection and append to the end. Run from here or run one action with the play controls.</div>
+              <div className="scenario-shortcuts">
+                <span><kbd>Ctrl+C</kbd> Copy</span><span><kbd>Ctrl+V</kbd> Paste</span><span><kbd>Ctrl+D</kbd> Duplicate</span><span><kbd>Delete</kbd> Remove</span><span><kbd>Alt+↑/↓</kbd> Reorder</span>
+              </div>
             </div>
           ) : (
             <div className="flow-area">

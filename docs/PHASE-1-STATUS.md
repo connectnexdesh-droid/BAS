@@ -40,7 +40,8 @@
 - [x] Failed actions logged and counted separately when execution continues
 - [ ] Branch-based Try/Catch/Finally and custom recovery handlers
 - [x] Single-step a paused workflow for one complete action
-- [ ] Run from selected action, persistent history and crash recovery
+- [x] Run from selected action and run selected action only
+- [ ] Persistent history and crash recovery
 
 ## Phase 2G — Scenario Editor foundation
 - [x] Ordered Scenario list is the default authoring view
@@ -50,7 +51,9 @@
 - [x] Reorder actions without breaking the single execution path
 - [x] Duplicate and delete actions; protect the required Start node
 - [x] Enable/disable actions; disabled steps are skipped and logged
-- [ ] Copy/paste actions and keyboard shortcuts
+- [x] Copy/paste individual actions in Scenario view
+- [x] Keyboard shortcuts: Ctrl+C, Ctrl+V, Ctrl+D, Delete/Backspace and Alt+Arrow Up/Down
+- [ ] Multi-select and copy/paste multiple actions as a block
 - [x] Run from a selected action; earlier actions are skipped without modifying the saved workflow
 - [x] Run only the selected action without modifying the saved workflow
 - [ ] Restart execution state from a selected action and preserve step history
@@ -63,7 +66,7 @@
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2G — Scenario Editor:** add action enable/disable, insertion at selected position, copy/paste, and run-from-selected controls.
+**Phase 2G — Scenario Editor:** add multi-select, block copy/paste, action groups, comments, bookmarks and searchable action names.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.
@@ -74,3 +77,5 @@
 6. Run a simple sequential workflow and confirm its Chromium session closes after completion.
 7. Pause a workflow, step once, and confirm exactly one action completes before it pauses again.
 8. Confirm the application has no Browser Profiles or Proxy Pools navigation or IPC methods.
+9. Copy an action, paste it after another action, and confirm its ID is unique and its settings are preserved.
+10. Confirm shortcuts are ignored while editing text fields and are disabled during run/record sessions.

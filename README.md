@@ -6,7 +6,8 @@ BAS Studio is a Windows-first browser automation development environment for rec
 
 - Electron desktop shell with context isolation and a restricted preload bridge
 - React + TypeScript workflow editor with an ordered Scenario view and optional React Flow view
-- Scenario action list with append/insert-after-selection, reorder, duplicate, delete and enable/disable controls
+- Scenario action list with append/insert-after-selection, reorder, copy/paste, duplicate, delete and enable/disable controls
+- Keyboard shortcuts: Ctrl+C/Ctrl+V, Ctrl+D, Delete and Alt+Arrow Up/Down
 - Action palette, node configuration inspector, and execution console
 - Versioned workflow schema, validation, and deterministic sequential execution ordering
 - Workflow JSON save/load using native Windows dialogs

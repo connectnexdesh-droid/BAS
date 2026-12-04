@@ -152,3 +152,16 @@ footer span:first-child { color: #66cba6; }
 .scenario-row.disabled .scenario-copy strong { color:#9aa8bc; text-decoration:line-through; }
 .properties .toggle-row { flex-direction:row; align-items:center; justify-content:space-between; gap:10px; }
 .properties .toggle-row input { width:15px; height:15px; margin:0; accent-color:#6d9cff; }
+
+/* Phase 2G: Scenario Editor clipboard and keyboard shortcuts */
+.scenario-tools { max-width:780px; min-height:34px; display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 auto 12px; color:#7f91ad; font-size:9px; }
+.scenario-tools > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.scenario-tools button { height:29px; display:flex; align-items:center; gap:6px; padding:0 9px; border:1px solid #3a5276; border-radius:5px; color:#d2e2fa; background:#1a2c47; font-size:9px; }
+.scenario-tools button:hover:not(:disabled) { border-color:#6c96d9; background:#233e63; }
+.scenario-tools button:disabled { opacity:.35; cursor:not-allowed; }
+.scenario-tools kbd, .scenario-shortcuts kbd { padding:2px 4px; border:1px solid #3b4e69; border-radius:3px; color:#aebfd8; background:#17243a; font:8px 'DM Mono',monospace; }
+.scenario-shortcuts { max-width:780px; display:flex; flex-wrap:wrap; justify-content:center; gap:7px 13px; margin:10px auto 0; color:#7386a2; font-size:8px; }
+.scenario-shortcuts span { display:flex; align-items:center; gap:4px; }
+@media (max-width: 1150px) {
+  .scenario-tools, .scenario-tip, .scenario-shortcuts { max-width:100%; }
+}

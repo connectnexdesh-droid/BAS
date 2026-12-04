@@ -67,21 +67,26 @@ function startSelectorPicker(frameSelectorChain: string): void {
       } catch {}
     }
     const parts: string[] = [];
-    let current: Element | null = element;
-    while (current && current.nodeType === 1 && parts.length < 8) {
-      const currentElement = current;
-      let part = currentElement.tagName.toLowerCase();
-      const parent = currentElement.parentElement;
-      if (parent) {
-        const siblings = Array.from(parent.children).filter((child) => child.tagName === currentElement.tagName);
-        if (siblings.length > 1) part += ':nth-of-type(' + (siblings.indexOf(currentElement) + 1) + ')';
+    let currentElement: Element | null = element;
+    while (currentElement && parts.length < 8) {
+      const elementAtLevel: Element = currentElement;
+      let part = elementAtLevel.tagName.toLowerCase();
+      const parentElement: Element | null = elementAtLevel.parentElement;
+      if (parentElement) {
+        const children: Element[] = Array.from(parentElement.children) as Element[];
+        const sameTagSiblings: Element[] = children.filter(
+          (child: Element) => child.tagName === elementAtLevel.tagName
+        );
+        if (sameTagSiblings.length > 1) {
+          part += ':nth-of-type(' + (sameTagSiblings.indexOf(elementAtLevel) + 1) + ')';
+        }
       }
       parts.unshift(part);
       const candidate = parts.join(' > ');
       try {
         if (document.querySelectorAll(candidate).length === 1) return candidate;
       } catch {}
-      current = parent;
+      currentElement = parentElement;
     }
     return parts.join(' > ');
   };

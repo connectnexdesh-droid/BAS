@@ -6,7 +6,7 @@ import { ReactFlow,
 import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, Eye, Upload, Download, MousePointer2, MousePointerClick, Hand, Eraser, Keyboard, Move, ArrowDownUp, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, ArrowLeft, ArrowRight, RefreshCw, PanelTopClose, ChevronUp, ChevronDown, ChevronRight, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2, Bookmark, Search, Braces } from 'lucide-react';
 import {
   ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, ACTION_TIMEOUT_MAX_MS, ACTION_TIMEOUT_MIN_MS,
-  RETRYABLE_ACTIONS, TIMED_ACTIONS, WORKFLOW_TIMEOUT_MAX_MS,
+  CONTROL_FLOW_ACTIONS, RETRYABLE_ACTIONS, TIMED_ACTIONS, WORKFLOW_TIMEOUT_MAX_MS,
   createDefaultWorkflow, createId, createWorkflowNode, getExecutionOrder,
   type ActionType, type ExecutionTarget, type RuntimeLog,
   type WorkflowDefinition, type WorkflowExecutionSettings, type WorkflowNodeDefinition, type WorkflowVariableDefinition, type RecordedAction, type RecorderTab
@@ -82,6 +82,13 @@ const actionButtons: { action: ActionType; label: string; icon: typeof Play }[] 
   { action: 'wait', label: 'Wait', icon: Timer },
   { action: 'screenshot', label: 'Screenshot', icon: Camera },
   { action: 'setVariable', label: 'Set Variable', icon: Braces },
+  { action: 'if', label: 'If Condition', icon: Braces },
+  { action: 'else', label: 'Else', icon: Braces },
+  { action: 'endIf', label: 'End If', icon: Braces },
+  { action: 'switch', label: 'Switch', icon: Braces },
+  { action: 'case', label: 'Case', icon: Braces },
+  { action: 'defaultCase', label: 'Default Case', icon: Braces },
+  { action: 'endSwitch', label: 'End Switch', icon: Braces },
   { action: 'log', label: 'Log', icon: Terminal }
 ];
 
@@ -234,7 +241,7 @@ export default function App() {
 
   const setScenarioGroupEnabled = (nodeIds: string[], enabled: boolean) => {
     const ids = new Set(nodeIds);
-    setNodes((items) => items.map((node) => ids.has(node.id)
+    setNodes((items) => items.map((node) => ids.has(node.id) && !CONTROL_FLOW_ACTIONS.includes(node.data.action)
       ? { ...node, data: { ...node.data, config: { ...node.data.config, enabled } } }
       : node));
     setStatus(enabled ? 'All actions in the group enabled' : 'All actions in the group disabled');
@@ -889,9 +896,9 @@ export default function App() {
                           <small>{section.nodes.length} ACTION{section.nodes.length === 1 ? '' : 'S'}</small>
                         </button>
                         <div className="scenario-group-controls">
-                          <button title="Run this group" disabled={running || recording || recordingBusy || scenarioSearch.trim().length > 0} onClick={() => void run(section.nodes[0].id, section.nodes[section.nodes.length - 1].id)}><Play size={12} /> Run group</button>
-                          <button title={section.nodes.every((node) => node.data.config.enabled === false) ? 'Enable group' : 'Disable group'} disabled={running || recording || recordingBusy} onClick={() => setScenarioGroupEnabled(section.nodes.map((node) => node.id), section.nodes.every((node) => node.data.config.enabled === false))}>
-                            {section.nodes.every((node) => node.data.config.enabled === false) ? 'Enable all' : 'Disable all'}
+                          <button title="Run this group" disabled={running || recording || recordingBusy || scenarioSearch.trim().length > 0 || section.nodes.some((node) => CONTROL_FLOW_ACTIONS.includes(node.data.action))} onClick={() => void run(section.nodes[0].id, section.nodes[section.nodes.length - 1].id)}><Play size={12} /> Run group</button>
+                          <button title={section.nodes.filter((node) => !CONTROL_FLOW_ACTIONS.includes(node.data.action)).every((node) => node.data.config.enabled === false) ? 'Enable group' : 'Disable group'} disabled={running || recording || recordingBusy || section.nodes.every((node) => CONTROL_FLOW_ACTIONS.includes(node.data.action))} onClick={() => setScenarioGroupEnabled(section.nodes.map((node) => node.id), section.nodes.filter((node) => !CONTROL_FLOW_ACTIONS.includes(node.data.action)).every((node) => node.data.config.enabled === false))}>
+                            {section.nodes.filter((node) => !CONTROL_FLOW_ACTIONS.includes(node.data.action)).every((node) => node.data.config.enabled === false) ? 'Enable all' : 'Disable all'}
                           </button>
                         </div>
                       </div>
@@ -912,8 +919,8 @@ export default function App() {
                             </span>
                           </button>
                           <div className="scenario-controls">
-                            <button title="Run from here" aria-label={'Run workflow from ' + node.data.label} disabled={running || recording || recordingBusy} onClick={() => void run(node.id)}><Play size={13} /></button>
-                            <button title="Run only this action" aria-label={'Run only ' + node.data.label} disabled={running || recording || recordingBusy || node.data.action === 'start'} onClick={() => void run(node.id, node.id)}><StepForward size={13} /></button>
+                            <button title="Run from here" aria-label={'Run workflow from ' + node.data.label} disabled={running || recording || recordingBusy || CONTROL_FLOW_ACTIONS.includes(node.data.action)} onClick={() => void run(node.id)}><Play size={13} /></button>
+                            <button title="Run only this action" aria-label={'Run only ' + node.data.label} disabled={running || recording || recordingBusy || node.data.action === 'start' || CONTROL_FLOW_ACTIONS.includes(node.data.action)} onClick={() => void run(node.id, node.id)}><StepForward size={13} /></button>
                             <button title="Move up" aria-label={'Move ' + node.data.label + ' up'} disabled={index <= 1} onClick={() => moveScenarioNode(node.id, -1)}><ChevronUp size={14} /></button>
                             <button title="Move down" aria-label={'Move ' + node.data.label + ' down'} disabled={index === 0 || index >= scenarioNodes.length - 1} onClick={() => moveScenarioNode(node.id, 1)}><ChevronDown size={14} /></button>
                             <button title="Copy action" aria-label={'Copy ' + node.data.label} disabled={index === 0} onClick={() => copyScenarioNodes([node.id])}><ClipboardCopy size={13} /></button>
@@ -1020,6 +1027,13 @@ export default function App() {
                 <input type="checkbox" checked={selected.data.config.bookmarked === true} onChange={(event) => updateSelected('bookmarked', event.target.checked)} />
               </label>
               {selected.data.action !== 'setVariable' && <div className="hint">Dynamic text is supported in text fields: use <code>{'{{variableName}}'}</code> or <code>{'{{expression}}'}</code>. Expressions support arithmetic, comparisons and boolean operators; they do not execute JavaScript.</div>}
+              {['if', 'switch', 'case'].includes(selected.data.action) && <>
+                <label>{selected.data.action === 'if' ? 'Condition expression' : selected.data.action === 'switch' ? 'Switch expression' : 'Case match expression'}
+                  <textarea rows={3} spellCheck={false} placeholder={selected.data.action === 'if' ? 'total >= minimum && isActive' : selected.data.action === 'switch' ? 'status' : "'approved'"} value={String(selected.data.config.expression ?? '')} onChange={(event) => updateSelected('expression', event.target.value)} />
+                </label>
+                <div className="hint">Use workflow variables and the safe expression operators. If uses Else and End If markers. Switch compares each Case expression by exact value and type; each Case is a separate branch with no fall-through.</div>
+              </>}
+              {['else', 'endIf', 'defaultCase', 'endSwitch'].includes(selected.data.action) && <div className="hint">This is a structural control-flow marker. Keep it paired with its matching If or Switch block and do not disable or run it by itself.</div>}
               {selected.data.action === 'setVariable' && <>
                 <label>Variable to update
                   <select value={String(selected.data.config.variableName ?? '')} onChange={(event) => {
@@ -1172,7 +1186,7 @@ export default function App() {
                         </div>
                         : <textarea value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} />}
               </label>}
-              {selected.data.action !== 'start' && (
+              {selected.data.action !== 'start' && !CONTROL_FLOW_ACTIONS.includes(selected.data.action) && (
                 <label className="toggle-row">
                   <span>Enable this action</span>
                   <input type="checkbox" checked={selected.data.config.enabled !== false} onChange={(event) => updateSelected('enabled', event.target.checked)} />

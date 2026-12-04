@@ -171,7 +171,8 @@ The current runner supports only a single sequential path and a small action set
 
 ### Phase 2I — Control flow, variables and expressions
 
-- [ ] If / Else and Switch.
+- [x] Structured nested If / Else / End If blocks with expression-based conditions.
+- [x] Structured Switch / Case / Default Case / End Switch blocks with exact type-aware matching and no implicit fall-through.
 - [ ] For, For Each and While loops.
 - [ ] Break, Continue and nested loops.
 - [ ] Try / Catch / Finally and error routing.

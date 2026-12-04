@@ -98,18 +98,20 @@
 - [x] Dynamic `{{expression}}` interpolation in action text fields, labels and logs.
 - [x] Preserve compatibility with older workflow JSON files that do not contain a variables array.
 - [ ] Variable watch panel and visual expression builder.
-- [ ] If / Else, Switch, loops, Break / Continue and Try / Catch / Finally.
+- [x] Structured nested If / Else / End If blocks with expression-based conditions.
+- [x] Structured Switch / Case / Default Case / End Switch blocks with exact type-aware matching and no implicit fall-through.
+- [ ] Loops, Break / Continue and Try / Catch / Finally.
 
 ## Current limitations
 - Failure handling currently supports Stop or Continue; branch-based Try/Catch/Finally and custom recovery handlers are not implemented.
-- The workflow runner supports only a single sequential path; branching and loops remain unsupported.
+- The workflow runner uses an ordered Scenario sequence with structured conditional blocks; graph-based branching and loops remain unsupported.
 - Variable scopes are currently workflow-wide; local/global scopes, groups and a watch panel are not implemented.
 - Functions, resources and multithreading are not implemented yet.
 - The cloud runtime is a not-configured adapter.
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2I — Control Flow:** build If / Else and Switch on top of the validated variable and expression foundation.
+**Phase 2I — Loops & error handling:** add For / For Each / While, Break / Continue and structured Try / Catch / Finally blocks.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.
@@ -143,3 +145,8 @@
 19. Use `{{name}}` and `{{price * quantity}}` in a Log message, URL and Type Text value; confirm current variable values are substituted at execution time.
 20. Confirm older workflow JSON files without a `variables` property still load and run.
 21. Confirm expressions reject function calls, property access, unsupported characters and arbitrary JavaScript.
+22. Test nested If blocks with true/false conditions and confirm only the matching branch runs; verify parent-inactive nested conditions do not evaluate.
+23. Test If with Else and without Else, plus malformed/unmatched Else and End If markers; malformed structures must fail validation.
+24. Test Switch with string, number and boolean values, multiple Case blocks and Default Case; confirm exact type-aware matching and no fall-through.
+25. Test nested Switch inside If and If inside Switch; confirm the parent branch state is respected.
+26. Attempt to disable, run only, or partially run a structural marker; confirm the editor prevents unsafe operations or the runner rejects unbalanced partial blocks.

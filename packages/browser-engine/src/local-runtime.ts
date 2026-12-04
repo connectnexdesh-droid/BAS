@@ -2,9 +2,10 @@ import { chromium, type Browser, type BrowserContext, type Dialog, type Page } f
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
-  ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, RETRYABLE_ACTIONS, TIMED_ACTIONS, createId
+  ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, RETRYABLE_ACTIONS, TIMED_ACTIONS, createId,
+  evaluateExpression, formatExpressionValue, interpolateTemplate
 } from '@bas/workflow-core';
-import type { RuntimeLog, WorkflowExecutionSettings, WorkflowNodeDefinition } from '@bas/workflow-core';
+import type { ExpressionValue, RuntimeLog, WorkflowExecutionSettings, WorkflowNodeDefinition, WorkflowVariableDefinition } from '@bas/workflow-core';
 import type { LogEmitter, ProxyLaunchOptions, RuntimeAdapter } from './types';
 import { ExecutionCancelledError, ExecutionTimeoutError } from './execution-control';
 import type { ExecutionControl } from './execution-control';
@@ -19,6 +20,30 @@ function text(node: WorkflowNodeDefinition, key: string, fallback = ''): string 
 function number(node: WorkflowNodeDefinition, key: string, fallback: number): number {
   const value = node.data.config[key];
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+function resolveNodeConfig(node: WorkflowNodeDefinition, scope: Record<string, ExpressionValue>): WorkflowNodeDefinition {
+  const config = Object.fromEntries(Object.entries(node.data.config).map(([key, value]) => [
+    key,
+    typeof value === 'string' && key !== 'expression' ? interpolateTemplate(value, scope) : value
+  ])) as WorkflowNodeDefinition['data']['config'];
+  return {
+    ...node,
+    data: { ...node.data, label: interpolateTemplate(node.data.label, scope), config }
+  };
+}
+
+function coerceVariableValue(value: ExpressionValue, variable: WorkflowVariableDefinition): ExpressionValue {
+  if (variable.type === 'string') return formatExpressionValue(value);
+  if (variable.type === 'number') {
+    const numberValue = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : Number.NaN;
+    if (!Number.isFinite(numberValue)) throw new Error('Value for number variable "' + variable.name + '" must be a finite number.');
+    return numberValue;
+  }
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'string' && value.trim().toLowerCase() === 'true') return true;
+  if (typeof value === 'string' && value.trim().toLowerCase() === 'false') return false;
+  throw new Error('Value for boolean variable "' + variable.name + '" must be true or false.');
 }
 
 function elementLocator(page: Page, node: WorkflowNodeDefinition, selector: string) {
@@ -94,7 +119,8 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
     nodes: WorkflowNodeDefinition[],
     emit: LogEmitter,
     control: ExecutionControl,
-    settings: WorkflowExecutionSettings = {}
+    settings: WorkflowExecutionSettings = {},
+    variableDefinitions: WorkflowVariableDefinition[] = []
   ): Promise<{ executedNodes: number; failedNodes: number; screenshotPaths: string[] }> {
     let browser: Browser | undefined;
     let context: BrowserContext | undefined;
@@ -103,6 +129,9 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
     const dialogListeners = new Map<Page, (browserDialog: Dialog) => void>();
     let executedNodes = 0;
     let failedNodes = 0;
+    const variableValues: Record<string, ExpressionValue> = Object.create(null) as Record<string, ExpressionValue>;
+    const variablesByName = new Map(variableDefinitions.map((variable) => [variable.name, variable]));
+    for (const variable of variableDefinitions) variableValues[variable.name] = variable.initialValue;
     const unsubscribeTimeout = control.onTimeout(() => {
       if (context) void context.close().catch(() => undefined);
     });
@@ -165,7 +194,8 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
         registerTab('tab' + nextTabNumber++, tabPage);
       });
 
-      for (const node of nodes) {
+      for (const workflowNode of nodes) {
+        let node = workflowNode;
         await control.checkpoint();
         if (node.data.config.enabled === false) {
           emitLog(emit, 'info', 'Skipped disabled action: ' + node.data.label, node.id);
@@ -194,10 +224,24 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             emitLog(emit, 'info', 'Retrying: ' + node.data.label + ' (' + attempt + '/' + retryCount + ')', node.id);
           }
           try {
+            node = resolveNodeConfig(workflowNode, variableValues);
         switch (node.action) {
           case 'start':
             emitLog(emit, 'success', 'Workflow started.', node.id);
             break;
+          case 'setVariable': {
+            const variableName = text(node, 'variableName').trim();
+            const variable = variablesByName.get(variableName);
+            if (!variable) throw new Error('Workflow variable "' + variableName + '" is not declared.');
+            const valueMode = text(node, 'valueMode', 'literal');
+            const rawValue: ExpressionValue = valueMode === 'expression'
+              ? evaluateExpression(text(node, 'expression'), variableValues)
+              : node.data.config.value ?? '';
+            const nextValue = coerceVariableValue(rawValue, variable);
+            variableValues[variableName] = nextValue;
+            emitLog(emit, 'success', 'Set variable "' + variableName + '" = ' + formatExpressionValue(nextValue) + '.', node.id);
+            break;
+          }
           case 'reload': {
             await page.reload({ waitUntil: 'domcontentloaded', timeout: timeoutMs });
             emitLog(emit, 'success', 'Reloaded the current page.', node.id);

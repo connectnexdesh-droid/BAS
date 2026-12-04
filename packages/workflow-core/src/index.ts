@@ -1,5 +1,6 @@
-import type { ActionType, WorkflowDefinition, WorkflowNodeDefinition } from './types';
+import type { ActionType, WorkflowDefinition, WorkflowNodeDefinition, WorkflowVariableDefinition } from './types';
 export * from './types';
+export * from './expression';
 
 export const ACTION_TIMEOUT_DEFAULT_MS = 30_000;
 export const ACTION_TIMEOUT_MIN_MS = 100;
@@ -42,6 +43,7 @@ const defaults: Record<ActionType, { label: string; config: Record<string, strin
   closeTab: { label: 'Close Tab', config: { tabName: 'tab2' } },
   wait: { label: 'Wait', config: { durationMs: 1000 } },
   screenshot: { label: 'Screenshot', config: {} },
+  setVariable: { label: 'Set Variable', config: { variableName: '', valueMode: 'literal', value: '', expression: '1 + 1' } },
   log: { label: 'Log', config: { message: 'Workflow step completed.' } }
 };
 
@@ -62,6 +64,7 @@ export function createDefaultWorkflow(): WorkflowDefinition {
     id: createId('workflow'), name: 'My First Workflow', schemaVersion: 1,
     createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     execution: { timeoutMs: 0, failureMode: 'stop' },
+    variables: [],
     nodes: [start, log],
     edges: [{ id: createId('edge'), source: start.id, target: log.id }]
   };
@@ -90,9 +93,45 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
     }
   }
 
+  if (workflow.variables !== undefined && !Array.isArray(workflow.variables)) {
+    throw new Error('Workflow variables must be an array.');
+  }
+  const variables = workflow.variables ?? [];
+  const variableIds = new Set<string>();
+  const variableNames = new Set<string>();
+  for (const candidate of variables as unknown[]) {
+    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+      throw new Error('Each workflow variable must be an object.');
+    }
+    const variable = candidate as Partial<WorkflowVariableDefinition>;
+    if (typeof variable.id !== 'string' || !variable.id.trim() || variableIds.has(variable.id)) {
+      throw new Error('Workflow variable IDs must be present and unique.');
+    }
+    variableIds.add(variable.id);
+    if (typeof variable.name !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(variable.name)
+      || ['true', 'false', 'null'].includes(variable.name)) {
+      throw new Error('Variable names must be valid identifiers (1–64 letters, numbers or underscores) and cannot be reserved literals.');
+    }
+    if (variableNames.has(variable.name)) throw new Error('Workflow variable names must be unique: ' + variable.name);
+    variableNames.add(variable.name);
+    if (variable.type !== 'string' && variable.type !== 'number' && variable.type !== 'boolean') {
+      throw new Error('Workflow variable type must be string, number or boolean: ' + variable.name);
+    }
+    const initialValue = variable.initialValue;
+    if (variable.type === 'string' && (typeof initialValue !== 'string' || initialValue.length > 10_000)) {
+      throw new Error('String variable initial values must be text up to 10,000 characters: ' + variable.name);
+    }
+    if (variable.type === 'number' && (typeof initialValue !== 'number' || !Number.isFinite(initialValue))) {
+      throw new Error('Number variable initial values must be finite numbers: ' + variable.name);
+    }
+    if (variable.type === 'boolean' && typeof initialValue !== 'boolean') {
+      throw new Error('Boolean variable initial values must be true or false: ' + variable.name);
+    }
+  }
+
   const ids = new Set<string>();
   let starts = 0;
-  const actions: ActionType[] = ['start', 'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'waitForElement', 'waitForUrl', 'waitForNavigation', 'waitForPopup', 'listenForDialog', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'pressKey', 'dragDrop', 'scroll', 'typeText', 'selectOption', 'newTab', 'switchTab', 'closeTab', 'wait', 'screenshot', 'log'];
+  const actions: ActionType[] = ['start', 'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'waitForElement', 'waitForUrl', 'waitForNavigation', 'waitForPopup', 'listenForDialog', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'pressKey', 'dragDrop', 'scroll', 'typeText', 'selectOption', 'newTab', 'switchTab', 'closeTab', 'wait', 'screenshot', 'setVariable', 'log'];
   for (const node of workflow.nodes) {
     if (!node || typeof node.id !== 'string' || !node.id.trim() || ids.has(node.id)) throw new Error('Node IDs must be present and unique.');
     ids.add(node.id);
@@ -110,6 +149,27 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
       }
       if (typeof value === 'number' && !Number.isFinite(value)) {
         throw new Error('Config value "' + key + '" must be a finite number.');
+      }
+    }
+    if (node.action === 'setVariable') {
+      const variableName = node.data.config.variableName;
+      const variable = typeof variableName === 'string' ? variables.find((item) => item.name === variableName) : undefined;
+      if (!variable) throw new Error('Set Variable must target a variable declared in Workflow Variables: ' + node.id + '.');
+      const valueMode = node.data.config.valueMode ?? 'literal';
+      if (valueMode !== 'literal' && valueMode !== 'expression') {
+        throw new Error('Set Variable value mode must be literal or expression on node ' + node.id + '.');
+      }
+      if (valueMode === 'expression') {
+        const expression = node.data.config.expression;
+        if (typeof expression !== 'string' || !expression.trim() || expression.length > 2048) {
+          throw new Error('Set Variable expression must contain 1–2,048 characters on node ' + node.id + '.');
+        }
+      } else {
+        const value = node.data.config.value;
+        const matchesType = variable.type === 'string' ? typeof value === 'string'
+          : variable.type === 'number' ? typeof value === 'number' && Number.isFinite(value)
+            : typeof value === 'boolean';
+        if (!matchesType) throw new Error('Set Variable literal value must match the declared ' + variable.type + ' type for "' + variable.name + '".');
       }
     }
     if (node.action === 'waitForLoadState' || node.action === 'waitForNavigation' || node.action === 'waitForPopup') {

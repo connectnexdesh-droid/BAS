@@ -1,4 +1,4 @@
-export type ActionType = 'start' | 'openUrl' | 'reload' | 'goBack' | 'goForward' | 'waitForLoadState' | 'waitForElement' | 'waitForUrl' | 'waitForNavigation' | 'waitForPopup' | 'listenForDialog' | 'click' | 'doubleClick' | 'rightClick' | 'hover' | 'clearField' | 'check' | 'uncheck' | 'uploadFile' | 'downloadFile' | 'pressKey' | 'dragDrop' | 'scroll' | 'typeText' | 'selectOption' | 'newTab' | 'switchTab' | 'closeTab' | 'wait' | 'screenshot' | 'log';
+export type ActionType = 'start' | 'openUrl' | 'reload' | 'goBack' | 'goForward' | 'waitForLoadState' | 'waitForElement' | 'waitForUrl' | 'waitForNavigation' | 'waitForPopup' | 'listenForDialog' | 'click' | 'doubleClick' | 'rightClick' | 'hover' | 'clearField' | 'check' | 'uncheck' | 'uploadFile' | 'downloadFile' | 'pressKey' | 'dragDrop' | 'scroll' | 'typeText' | 'selectOption' | 'newTab' | 'switchTab' | 'closeTab' | 'wait' | 'screenshot' | 'setVariable' | 'log';
 export type RecordedActionType = Extract<ActionType, 'openUrl' | 'click' | 'typeText' | 'selectOption' | 'newTab' | 'switchTab' | 'closeTab'>;
 export interface RecorderTab {
   id: string;
@@ -41,6 +41,15 @@ export interface WorkflowExecutionSettings {
   failureMode?: 'stop' | 'continue';
 }
 
+export type WorkflowVariableType = 'string' | 'number' | 'boolean';
+
+export interface WorkflowVariableDefinition {
+  id: string;
+  name: string;
+  type: WorkflowVariableType;
+  initialValue: string | number | boolean;
+}
+
 export interface WorkflowDefinition {
   id: string;
   name: string;
@@ -48,6 +57,8 @@ export interface WorkflowDefinition {
   createdAt: string;
   updatedAt: string;
   execution?: WorkflowExecutionSettings;
+  /** Optional for backwards compatibility with earlier workflow JSON files. */
+  variables?: WorkflowVariableDefinition[];
   nodes: WorkflowNodeDefinition[];
   edges: WorkflowEdgeDefinition[];
 }

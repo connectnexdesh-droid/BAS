@@ -94,13 +94,19 @@ function applyBinary(operator: string, left: ExpressionValue, right: ExpressionV
     case '>=':
     case '<':
     case '<=': {
-      if (typeof left !== typeof right || (typeof left !== 'number' && typeof left !== 'string')) {
-        throw new Error('Comparison operators require two numbers or two strings of the same type.');
+      if (typeof left === 'number' && typeof right === 'number') {
+        if (operator === '>') return left > right;
+        if (operator === '>=') return left >= right;
+        if (operator === '<') return left < right;
+        return left <= right;
       }
-      if (operator === '>') return left > right;
-      if (operator === '>=') return left >= right;
-      if (operator === '<') return left < right;
-      return left <= right;
+      if (typeof left === 'string' && typeof right === 'string') {
+        if (operator === '>') return left > right;
+        if (operator === '>=') return left >= right;
+        if (operator === '<') return left < right;
+        return left <= right;
+      }
+      throw new Error('Comparison operators require two numbers or two strings of the same type.');
     }
     case '+':
       if (typeof left === 'number' && typeof right === 'number') return left + right;

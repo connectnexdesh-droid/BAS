@@ -47,7 +47,7 @@ export class WorkflowRunner {
           message: 'Running ' + runNodes.length + ' selected action(s) from "' + runNodes[0].data.label + '" to "' + runNodes[runNodes.length - 1].data.label + '". Skipping ' + skippedBefore + ' before and ' + skippedAfter + ' after.'
         });
       }
-      const result = await this.adapters[target].run(runNodes, emit, control, workflow.execution ?? {});
+      const result = await this.adapters[target].run(runNodes, emit, control, workflow.execution ?? {}, workflow.variables ?? []);
       await control.checkpoint();
       control.complete();
       return {

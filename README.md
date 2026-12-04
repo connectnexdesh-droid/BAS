@@ -10,19 +10,11 @@ BAS Studio is a Windows-first hybrid browser automation platform. It is being de
 - Versioned workflow schema, validation, and deterministic sequential execution ordering
 - Workflow JSON save/load using native Windows dialogs
 - Local Chromium automation using Playwright
-- Persistent browser profiles with separate cookies, local storage, cache and session data
-- Profile creation, selection and deletion from the desktop UI
 - Visible browser recorder for navigation, clicks, text fields and single-select controls
 - In-browser selector picker with hover highlighting and one-click CSS selector capture
 - Multi-tab recorder controls: create, focus and close tabs
-- Per-profile HTTP, HTTPS and SOCKS5 proxy configuration
-- Proxy connection testing and bypass rules
-- Proxy credentials encrypted with the operating system secure-storage service
-- Encrypted proxy pools with per-profile sticky, round-robin and failover rotation
-- Proxy health checks, manual next-session rotation and failed-endpoint exclusion
 - Workflow actions for named tabs: New Tab, Switch Tab and Close Tab
 - Password, one-time-code and other sensitive credential fields are excluded from recording
-- One active workflow per profile to avoid Chromium user-data directory conflicts
 - Cloud runtime adapter boundary (cloud workers are not enabled yet)
 
 ## Requirements
@@ -54,7 +46,7 @@ The NSIS installer is generated in apps/desktop/release.
 
 Start, Open URL, Click Element, Type Text, Select Option, New Tab, Switch Tab, Close Tab, Wait, Screenshot, and Log.
 
-Phase 2A adds persistent local browser profiles. Phase 2B adds a visible Chromium recorder and selector picker. Phase 2C adds live tab management and named-tab workflow actions. Phase 2D adds per-profile proxy settings, connection testing and encrypted credential storage. Phase 2E adds encrypted proxy pools, health checks, profile assignments and sticky, round-robin or failover selection at each new browser launch. Each profile has its own Chromium user-data directory. A profile can execute one workflow at a time; select a different profile to run another local workflow concurrently.
+Scope correction: persistent browser profiles, per-profile proxy settings and proxy pools were temporary AdsPower-influenced prototype features. They are not part of the target product and are scheduled for removal in Phase 0. Basic proxy support will remain as a workflow action/resource, with proxy values assigned per execution thread. See docs/ROADMAP.md for the corrected BAS-aligned product roadmap.
 
 The recorder supports navigation, button/link clicks, text entry and single-select dropdowns. The selector picker highlights page elements and applies the selected CSS selector to the active node. The recorder tab strip can create, focus and close tabs; tab changes are captured as named workflow actions. Workflow runs can create, switch between and close named tabs. Captured steps are appended to the current workflow as editable nodes. The current workflow executor intentionally supports a single sequential path. Branching, merges, cycles, conditions, loops and parallel execution are rejected instead of being run in an ambiguous order.
 
@@ -63,9 +55,13 @@ The recorder supports navigation, button/link clicks, text entry and single-sele
 - Local: Playwright-managed Chromium on the user's Windows PC, with a persistent BAS-managed profile.
 - Cloud: an explicit adapter stub. A real cloud worker requires authenticated job dispatch, worker provisioning, tenant isolation, result transport, and usage metering.
 
-## Local profile data
+## Product scope
 
-Profile metadata and browser data are stored under the Electron application user-data directory in the browser-profiles folder. Direct proxy settings and proxy pools are stored in separate encrypted files using Electron safeStorage (Windows DPAPI on Windows); saved credentials are never returned to the renderer. Proxy-pool assignments override direct profile proxy settings until the pool is unassigned. The Default profile cannot be deleted. Deleting another profile permanently removes its local browser data and proxy assignment. This is scoped proxy credential storage, not a general-purpose password manager.
+BAS Studio is a project-centric browser automation IDE, not an antidetect browser or persistent profile manager. Browser state will be isolated per execution worker/thread. Basic proxy configuration will be part of the workflow and resource system. The full feature plan, including Premium Creator features, is documented in [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Product roadmap
+
+See [docs/ROADMAP.md](docs/ROADMAP.md) for the corrected BAS Free/Premium-aligned roadmap. The previous profile-manager and proxy-pool direction is deprecated and will be removed in Phase 0.
 
 ## Repository layout
 

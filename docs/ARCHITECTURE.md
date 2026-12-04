@@ -1,5 +1,7 @@
 # BAS Studio Architecture
 
+> **Product scope reset (2026-12-04):** This project targets a Browser Automation Studio-style automation IDE, not AdsPower. The current persistent profile manager, per-profile proxy settings and proxy-pool rotation are temporary prototype scaffolding scheduled for removal in Phase 0. Basic per-thread proxy configuration remains in scope as a workflow action/resource. See [ROADMAP.md](ROADMAP.md) for the authoritative feature plan.
+
 ## Layers
 1. Studio UI: Electron + React desktop workflow editor.
 2. Workflow core: versioned workflow schema, validation, serialization, and deterministic execution ordering.
@@ -14,7 +16,7 @@
 ## Runtime-neutral workflow format
 A workflow stores metadata, action nodes, positions, configuration, and directed edges. It does not store Electron or Playwright objects, so the same JSON can later be executed by a cloud worker.
 
-## Browser profile model (Phase 2A)
+## Legacy prototype: browser profile model (scheduled for removal in Phase 0)
 - Profile metadata is stored in the Electron application user-data directory.
 - Each profile ID maps to a BAS-managed Chromium user-data directory.
 - The renderer can list, create, select and delete profiles through validated IPC methods; it never receives profile filesystem paths.
@@ -41,7 +43,7 @@ A workflow stores metadata, action nodes, positions, configuration, and directed
 - Closing the final remaining tab is rejected so the active browser context remains usable.
 - Tab IDs are ephemeral to a recording session; workflow definitions use stable tab names instead.
 
-## Per-profile proxy management (Phase 2D)
+## Legacy prototype: per-profile proxy management (scheduled for removal in Phase 0)
 - Proxy configuration is scoped to a validated BAS browser profile ID.
 - HTTP, HTTPS and SOCKS5 proxy endpoints are validated in the Electron main process; renderer input is never used as a filesystem path or passed directly to Playwright.
 - Proxy settings and credentials are serialized together, encrypted through Electron safeStorage, and written atomically to a separate application user-data file. On Windows, Electron uses the Windows DPAPI-backed secure storage provider.
@@ -50,7 +52,7 @@ A workflow stores metadata, action nodes, positions, configuration, and directed
 - The connection test uses a temporary headless Chromium process and a public HTTPS test page; it does not open or mutate the profile's persistent browser data.
 - Deleting a profile also removes its proxy assignment. Proxy settings cannot be edited while that profile is reserved by a recorder or workflow.
 
-## Proxy pools and rotation (Phase 2E)
+## Legacy prototype: proxy pools and rotation (scheduled for removal in Phase 0)
 - Proxy pools are stored in a separate encrypted application-data file using Electron safeStorage; proxy endpoint credentials remain in the main process and are never sent to the renderer.
 - The pool manager enforces a maximum of 20 pools and 25 endpoints per pool, validates all endpoint input in the main process, and preserves saved credentials when an endpoint is edited without entering new credentials.
 - A browser profile can be assigned one pool and a strategy: Sticky retains the selected endpoint, Round-robin advances on each new browser launch, and Failover retains the current endpoint until a health check marks it failed, then selects a known healthy endpoint (or an untested endpoint if no healthy result exists).
@@ -65,7 +67,11 @@ The current engine supports a single sequential path from Start. It rejects bran
 ## Hybrid execution
 The runner accepts local or cloud. Local is implemented. Cloud deliberately returns a clear not-configured error until a later phase implements authenticated job dispatch, worker provisioning, tenant isolation, and result transport.
 
-## Roadmap
+## Previous implementation notes
+
+The phase list below records the earlier prototype sequence only. It is superseded by [ROADMAP.md](ROADMAP.md), which is the current product roadmap.
+
+## Previous roadmap (superseded)
 - Phase 1: desktop shell, visual canvas, workflow JSON, local Playwright actions, execution logs.
 - Phase 2A: persistent profiles, profile management, safe sequential workflow validation.
 - Phase 2B: browser recorder and selector picker implemented.

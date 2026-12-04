@@ -1,0 +1,392 @@
+# BAS Studio — Product Roadmap
+
+**Roadmap date:** 2026-12-04  
+**Product target:** A Windows-first Browser Automation Studio-style IDE for building, testing, running, compiling, protecting and distributing browser automation applications.
+
+## 1. Product definition
+
+BAS Studio is an automation development environment, not an anti-detect browser or an account-profile manager.
+
+The product is organized around:
+- Projects and reusable automation scripts.
+- A visual scenario/action editor and browser recorder.
+- Browser and HTTP execution engines.
+- Variables, expressions, resources, functions and modules.
+- Multithreaded execution, debugging, reporting and scheduling.
+- Standalone Windows application compilation.
+- Premium application branding, protection, customer licensing and updates.
+- An AI development agent that can create, edit, test and explain projects.
+
+### Explicitly out of scope: AdsPower-style functionality
+
+Do not build or retain:
+- A persistent multi-account browser-profile manager.
+- A profile dashboard with profile CRUD, profile groups or profile synchronization.
+- Proxy pools assigned to browser profiles.
+- Sticky/round-robin/failover proxy rotation as a profile-management feature.
+- An anti-detect identity/profile product or a fingerprint marketplace.
+
+Basic HTTP/SOCKS proxy support remains part of the automation engine. It belongs in a workflow Browser Settings / Proxy action and can read proxy endpoints from a file, URL or other resource for each execution thread. Browser sessions are isolated per worker/thread; they are not user-managed AdsPower profiles.
+
+FingerprintSwitcher is a separate Bablosoft ecosystem product, not a BAS Premium entitlement. It is not part of this product's core scope.
+
+## 2. Free and Premium product model
+
+The core automation authoring and execution engine should remain usable without a paid creator licence. The Premium tier should primarily unlock publishing and commercial distribution features, rather than paywalling basic browser automation.
+
+| Free / Builder | Premium Creator |
+|---|---|
+| Visual scenario editor | White-label application name, icon and branding |
+| Browser recorder and browser actions | Custom application web interface |
+| Conditions, loops, functions and variables | Source/project protection |
+| Browser and HTTP clients | Customer license manager |
+| Resources, data tables and database tools | License expiry, device limits, extension and revocation |
+| Multithreaded local execution | Customer update publishing |
+| Debugger, logs and execution reports | Dev/test/release channels and rollback |
+| Built-in modules and JavaScript actions | License management API and payment webhooks |
+| Local scheduler | Branded standalone distribution / lightweight launcher |
+| Standard standalone compilation | Premium support and optional developer/source licence |
+
+AI Agent usage can have its own credit or subscription allowance, separate from the Creator licence. External email, SMS, CAPTCHA or other provider services may require the user's own API key or a separate provider fee.
+
+## 3. Implementation status and scope correction
+
+The current prototype already has an Electron/React desktop shell, a React Flow editor, workflow JSON persistence, local Playwright execution, a visible recorder, selector picking and named-tab actions.
+
+The current prototype also contains persistent browser-profile CRUD, per-profile proxy settings and proxy-pool assignment/rotation. These are prototype additions from the earlier incorrect AdsPower direction. **Phase 0 will remove them before the next automation-engine phase.** Basic per-thread proxy configuration will be reintroduced as a native workflow action/resource, not as a profile manager.
+
+The current runner supports only a single sequential path and a small action set. It is not yet BAS feature parity. Branching, loops, resources, functions, multithreading, the HTTP client, database editor, scheduler, compiler, custom app interface, premium licensing and AI Agent are still roadmap work.
+
+## 4. Phased roadmap
+
+### Phase 0 — Product realignment and cleanup
+
+- Remove persistent Browser Profiles UI, profile CRUD, profile registry and profile-specific browser directories.
+- Remove per-profile proxy settings, proxy-pool UI, profile assignments and proxy rotation state.
+- Remove profile IDs from recorder and automation execution contracts.
+- Replace the profile-centric runtime with project execution sessions and isolated worker/thread browser processes.
+- Keep basic proxy support as a workflow action and resource input (HTTP/SOCKS5, authentication, bypass rules).
+- Keep the browser recorder, selector picker and tab management, adapting them to the active recording session.
+- Update README, architecture documentation, types and tests.
+- Preserve the existing branch as a rollback point; implement cleanup on a dedicated branch.
+
+**Exit criteria:** no AdsPower-style profile or proxy-pool UI/API remains; recorder and local workflow execution still work; basic per-thread proxy configuration has a clear design.
+
+### Phase 2F — Reliable execution runtime
+
+- Start, pause, resume, stop and cancel an execution.
+- Run one action / step over / restart from a selected step.
+- Execution state machine and safe cancellation.
+- Per-action timeout, workflow timeout and retry policy.
+- Try/catch, failure routing and configurable recovery.
+- Browser crash detection and worker restart.
+- Network interruption handling.
+- Per-thread logs, screenshots and error details.
+- Execution queue and run history.
+- Emergency stop for all local workers.
+
+**Exit criteria:** an execution can be paused, resumed, cancelled and recovered without corrupting the project or leaving browser processes orphaned.
+
+### Phase 2G — BAS-style Scenario Editor and Recorder
+
+- Make the ordered Scenario/Action list the primary authoring view.
+- Record browser actions and insert them into the scenario at the selected position.
+- Add, edit, delete, disable, move, copy and paste actions.
+- Run current action, run from selected action and restart execution state.
+- Group actions, add comments, bookmarks and searchable action names.
+- Toolbox grouped by Browser, Logic, Variables, Resources, HTTP, Database, Email, Files and Modules.
+- Function Manager and reusable function calls.
+- Keep an optional graph/flow view for users who prefer it, but do not make an n8n-style graph the only editor.
+
+**Exit criteria:** a user can record a task, edit its action sequence, run one step and save a reusable project.
+
+### Phase 2H — Complete browser action library
+
+- Navigate, reload, back, forward and wait for navigation.
+- Click, double-click, right-click, hover and drag/drop.
+- Type text, clear fields, press keys and send special keys.
+- Native mouse and keyboard input modes where supported.
+- Scroll, select options and interact with checkboxes/radio controls.
+- Tabs, windows, frames and iframes.
+- File upload, download and file-dialog handling.
+- Browser dialogs, alerts and confirmations.
+- Screenshots and page/element screenshots.
+- Cookies, local/session storage and browser settings.
+- Extension loading and extension-popup interaction.
+- Element visibility, enabled state, text and attribute checks.
+- CSS, XPath, text, role, label and attribute selectors.
+- Image/visual element queries and selector fallback.
+- DevTools, page console and browser error inspection.
+
+**Exit criteria:** common browser tasks can be built without writing custom code for every interaction.
+
+### Phase 2I — Control flow, variables and expressions
+
+- If / Else and Switch.
+- For, For Each and While loops.
+- Break, Continue and nested loops.
+- Try / Catch / Finally and error routing.
+- Local variables and global variables.
+- Set/Get variable, variable groups and typed values.
+- Visual expression builder.
+- String, number, date, array and object helpers.
+- Regular expressions, XPath helpers and Spintax.
+- Custom JavaScript execution in a permissioned, documented runtime context.
+- Reusable functions, parameters, return values and sub-workflows.
+
+**Exit criteria:** the workflow engine supports real branching, loops and reusable logic; it no longer rejects non-linear workflows.
+
+### Phase 2J — Resources and data management
+
+- Resource wizard and automatic user-input forms.
+- Text, number, password/secret, URL and file resources.
+- Lines From File, Files From Directory, CSV and JSON resources.
+- Resource presets and per-project defaults.
+- Random values and random string/tag generation.
+- Resource selection, shuffling, line deletion/consumption and reuse rules.
+- Per-thread resource assignment and safe sharing rules.
+- Data tables, import/export and column mapping.
+- Input validation and required-field handling.
+- Secure secret storage for credentials and API keys.
+
+**Exit criteria:** a compiled automation can ask its user for inputs and process datasets without hard-coded values.
+
+### Phase 2K — Multithreaded browser and HTTP workers
+
+- Configurable thread count with hardware-aware safety limits.
+- Separate browser process/session per browser worker.
+- Independent local variables and browser state per thread.
+- Shared global variables with safe synchronization.
+- Success Number and Fail Number stop conditions.
+- Thread start/stop/restart and crash recovery.
+- Browser and non-browser worker types.
+- Per-thread resource distribution.
+- Per-thread proxy action using proxy values from resources.
+- Live browser previews and per-thread status.
+- CPU, memory and worker utilization monitoring.
+- Concurrency limits and back-pressure to protect the user's PC.
+
+**Exit criteria:** one project can run independent browser and HTTP tasks concurrently, with predictable resource limits and per-thread reporting.
+
+### Phase 2L — HTTP client and network tools
+
+- GET, POST, PUT, PATCH, DELETE and custom methods.
+- Headers, cookies, query parameters, URL encoding and request bodies.
+- JSON, form and multipart requests.
+- Authentication headers and secure API credentials.
+- HTTP proxy support and resource-driven proxy selection.
+- Status, headers, body and response-time outputs.
+- JSON, XML, XPath, regex and text response parsing.
+- Request timeout, retry and redirect controls.
+- Network request inspector and domain/method/status filters.
+- Cache capture and filtered traffic saving.
+- Exportable request/response diagnostics.
+- Concurrent HTTP jobs with independent limits.
+
+**Exit criteria:** projects can combine browser actions with direct HTTP requests and parse their responses.
+
+### Phase 2M — Database, files and parsing tools
+
+- Built-in database and visual database editor.
+- SQLite initially; extensible database connectors later.
+- Query, insert, update, delete and transaction actions.
+- CSV, JSON, XML and text file operations.
+- Read/write, append, copy, move and delete files with permission checks.
+- ZIP/archive utilities.
+- HTML parsing, XPath and regex extraction.
+- Image queries and QR-code read/create.
+- Structured result tables and export.
+
+**Exit criteria:** a project can collect browser/HTTP data, transform it, store it and export a report.
+
+### Phase 2N — Built-in modules and extension system
+
+- Email: mailbox search/read and sending through configured providers.
+- SMS receiving through supported providers.
+- TOTP authenticator and QR-code module.
+- Human-assisted and approved-provider CAPTCHA integrations.
+- Browser extension manager.
+- Reusable JavaScript/Node.js modules.
+- Optional native module interface for trusted C/C++ extensions.
+- Custom action/module SDK.
+- Module Manager, versioning and dependency management.
+- npm package support with lockfiles and dependency scanning.
+- Module documentation and automated module tests.
+- Module library/marketplace.
+
+**Exit criteria:** new capabilities can be added as reusable modules without changing the core runtime.
+
+### Phase 3A — Debugger, tests and reports
+
+- Breakpoints and step debugging.
+- Run one action, run selection and run function.
+- Variable watch and execution-state inspection.
+- Browser preview and screenshot capture.
+- Per-thread logs and error stack.
+- Group repeated errors and filter/search logs.
+- Reports for success, failure, duration and resource consumption.
+- JSON-based project test suites.
+- Offline tests with mocked browser/network responses.
+- Online tests against real sites only after explicit user approval.
+- Regression test runner after project/module changes.
+
+**Exit criteria:** users can diagnose failures and safely change projects without relying only on manual testing.
+
+### Phase 3B — Scheduler and standalone task manager
+
+- One-time and recurring schedules.
+- Daily, weekly and custom recurrence.
+- Windows startup and background execution.
+- Silent/headless execution mode.
+- Standalone task manager that runs without opening the Studio editor.
+- Multiple scheduled projects and task lists.
+- Job history, retry and missed-run handling.
+- Schedule import/export and timezone support.
+
+**Exit criteria:** local automations can run on a schedule without a user keeping the editor open.
+
+### Phase 3C — Standalone Windows compiler and runtime
+
+- Compile project to a standalone Windows executable.
+- Include the default generated user interface.
+- Set application name, version and build metadata.
+- Bundle or securely download the required runtime.
+- Runtime/version caching to avoid duplicate browser downloads.
+- Compressed and optimized startup for large projects.
+- Cache modules and web assets; download only changed versions.
+- Magic-link-style lightweight launcher as an optional distribution method.
+- Installer/portable packaging, diagnostics and crash reporting.
+
+**Exit criteria:** a customer can run a compiled automation without installing the Studio development environment.
+
+### Phase 3D — Premium Creator: branding, protection and licensing
+
+- Custom application name, icon and brand assets.
+- Custom web interface editor with preview.
+- HTML, CSS and JavaScript customization.
+- npm package support for the custom interface.
+- Automatic input forms from project resources.
+- Interface API to call project functions and receive execution events.
+- Source/project protection and signed packages.
+- Customer accounts and license generation.
+- License expiry, device limits, activation, extension and revocation.
+- Online license manager and REST API.
+- Payment gateway/webhook integration.
+- Publish updates to all licensed customers.
+- Development, testing and production release channels.
+- Revision history, merge and rollback.
+- Long-term support release channels.
+- Optional team access and developer/source licence.
+
+**Exit criteria:** a developer can create a branded automation product, issue customer licenses and deliver controlled updates.
+
+### Phase 3E — AI Agent
+
+- Create a project from plain-language instructions.
+- Understand project actions, functions, resources, modules and data.
+- Edit existing projects without rebuilding them from scratch.
+- Generate browser actions and JavaScript when needed.
+- Run the project in a real browser and inspect results.
+- Analyze screenshots and suggest selectors.
+- Diagnose failed steps and propose fixes.
+- Refactor and optimize slow workflows.
+- Generate and run offline tests automatically.
+- Require approval before online tests or sensitive actions.
+- Generate custom modules, tests and documentation.
+- Work across multiple projects.
+- Voice input and image/screenshot attachments as optional capabilities.
+- MCP integration for supported external coding agents.
+
+**Exit criteria:** the Agent can create, test, debug and explain a project while keeping the user in control of external actions.
+
+### Phase 3F — Project collaboration and release management
+
+- Project templates and sample workflows.
+- Module/template library.
+- Project import/export and version history.
+- Development/test/production variants.
+- Safe merge and rollback.
+- Team invitations and project permissions.
+- Review/approval before publishing.
+- Audit history for project and release changes.
+
+### Phase 4 — Hybrid execution (custom extension)
+
+The desktop/local engine remains the first-class runtime. Hybrid execution is added after local execution is stable.
+
+- Authenticated remote worker registration.
+- Local/cloud execution target per run.
+- Secure job dispatch and result transport.
+- Worker health, concurrency and resource limits.
+- Remote logs, screenshots and artifacts.
+- Queue, retry and cancellation across workers.
+- Usage metering and cloud execution limits.
+- Tenant isolation and encrypted transport.
+- Optional self-hosted worker deployment.
+
+This is an additional product capability, not an AdsPower-style profile cloud.
+
+### Phase 5 — Commercial hardening and release
+
+- Signed Windows installer and signed updates.
+- Secure auto-update and rollback.
+- Encrypted secrets and credential vault.
+- Authentication, authorization and audit events.
+- License validation and billing reliability.
+- Dependency and module security checks.
+- Crash recovery and diagnostics.
+- Performance and memory profiling.
+- Automated Windows 10/11 regression tests.
+- Documentation, onboarding and release channels.
+- Security and privacy review.
+
+## 5. Main application navigation
+
+1. Projects
+2. Scenario Editor
+3. Browser Recorder / Manual Control
+4. Browser Actions
+5. HTTP Client
+6. Resources
+7. Variables & Expressions
+8. Functions
+9. Database
+10. Modules
+11. Debugger
+12. Execution / Threads
+13. Reports & Logs
+14. Scheduler
+15. Web Interface Builder
+16. Compile & Publish
+17. Customer Licenses (Premium)
+18. Updates & Releases (Premium)
+19. AI Agent
+20. Settings
+
+There is deliberately no Browser Profiles, Antidetect Profiles or Proxy Pools section.
+
+## 6. Development rules
+
+- Windows 10/11 is the primary desktop target.
+- Keep the core local-first and use small, reviewable phases.
+- Do not add dependencies without a concrete need.
+- Do not run unnecessary CLI or CI jobs; run targeted typecheck/build/tests at phase gates.
+- Preserve the current branch as a rollback point before cleanup.
+- Keep Electron main-process security boundaries and typed IPC.
+- Validate project files and module inputs before execution.
+- Never expose stored credentials to the renderer or logs.
+- Use per-thread isolation and bounded concurrency.
+- Require approval for online tests and externally consequential actions.
+- Add tests for every new action/runtime contract.
+- Do not claim a feature is complete until it is implemented and verified on Windows.
+
+## 7. Immediate next sequence
+
+1. Phase 0: remove AdsPower-style profile and proxy-pool scaffolding.
+2. Phase 2F: rebuild execution control around project runs and worker threads.
+3. Phase 2G: make the BAS-style Scenario Editor the primary workflow authoring experience.
+4. Phase 2H–2N: complete browser, logic, resource, multithread, HTTP, database and module capabilities.
+5. Phase 3A–3E: debugging, scheduler, compiler, Premium publishing and AI Agent.
+6. Phase 4–5: hybrid workers and commercial hardening.
+
+This roadmap supersedes the earlier AdsPower-influenced roadmap.

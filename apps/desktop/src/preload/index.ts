@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import type { BrowserProfile, ExecutionResult, ExecutionTarget, RecordedAction, RuntimeLog, WorkflowDefinition } from '@bas/workflow-core';
+import type { BrowserProfile, ExecutionResult, ExecutionTarget, RecordedAction, RecorderTab, RuntimeLog, WorkflowDefinition } from '@bas/workflow-core';
 
 const api = {
   workflows: {
@@ -15,6 +15,15 @@ const api = {
     start: (profileId: string): Promise<{ profileId: string }> => ipcRenderer.invoke('recorder:start', profileId),
     stop: (): Promise<RecordedAction[]> => ipcRenderer.invoke('recorder:stop'),
     pickSelector: (): Promise<void> => ipcRenderer.invoke('recorder:pick-selector'),
+    tabs: (): Promise<RecorderTab[]> => ipcRenderer.invoke('recorder:tabs'),
+    newTab: (): Promise<RecorderTab[]> => ipcRenderer.invoke('recorder:new-tab'),
+    activateTab: (tabId: string): Promise<RecorderTab[]> => ipcRenderer.invoke('recorder:activate-tab', tabId),
+    closeTab: (tabId: string): Promise<RecorderTab[]> => ipcRenderer.invoke('recorder:close-tab', tabId),
+    onTabs: (callback: (tabs: RecorderTab[]) => void): (() => void) => {
+      const listener = (_event: IpcRendererEvent, tabs: RecorderTab[]) => callback(tabs);
+      ipcRenderer.on('recorder:tabs', listener);
+      return () => ipcRenderer.removeListener('recorder:tabs', listener);
+    },
     onSelector: (callback: (selector: string) => void): (() => void) => {
       const listener = (_event: IpcRendererEvent, selector: string) => callback(selector);
       ipcRenderer.on('recorder:selector', listener);

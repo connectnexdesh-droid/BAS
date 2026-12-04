@@ -123,3 +123,22 @@ footer span:first-child { color: #66cba6; }
 .pick-selector-button { height:31px; flex:0 0 auto; padding:0 10px; border:1px solid #4269a2; border-radius:5px; color:#cfe0ff; background:#1b3558; font-size:9px; }
 .pick-selector-button:hover:not(:disabled) { border-color:#7da8ef; background:#264875; }
 .pick-selector-button:disabled { opacity:.45; cursor:not-allowed; }
+
+
+/* Phase 2C: browser tab strip */
+.browser-tabbar { min-height:40px; flex:0 0 40px; display:flex; align-items:center; gap:8px; padding:0 12px; background:#0e192b; border-bottom:1px solid #263650; }
+.browser-tab-list { min-width:0; flex:1; display:flex; align-items:center; gap:5px; overflow-x:auto; scrollbar-width:thin; }
+.browser-tab { min-width:100px; max-width:210px; height:30px; display:flex; align-items:center; overflow:hidden; border:1px solid #2b3c57; border-radius:6px; background:#142239; }
+.browser-tab.active { border-color:#5b86d2; background:#20385a; box-shadow:inset 0 1px 0 #8bb3ff22; }
+.browser-tab-select { min-width:0; flex:1; height:100%; display:flex; align-items:center; gap:7px; padding:0 8px; border:0; color:#b9c8dd; background:transparent; text-align:left; }
+.browser-tab.active .browser-tab-select { color:#f0f5ff; }
+.browser-tab-title { min-width:0; overflow:hidden; font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
+.browser-tab-select small { flex:0 0 auto; color:#7187a8; font:8px 'DM Mono',monospace; }
+.browser-tab-close { width:23px; height:24px; flex:0 0 23px; display:grid; place-items:center; border:0; border-radius:4px; color:#8497b3; background:transparent; }
+.browser-tab-close:hover:not(:disabled) { color:#ffb1b7; background:#59313d; }
+.browser-tab-close:disabled { opacity:.3; cursor:not-allowed; }
+.browser-tab-add { height:29px; flex:0 0 auto; display:flex; align-items:center; gap:5px; padding:0 9px; border:1px solid #344967; border-radius:5px; color:#c5d8f4; background:#192b46; font-size:9px; }
+.browser-tab-add:hover:not(:disabled) { border-color:#6d96d8; background:#233d61; }
+.browser-tab-add:disabled { opacity:.5; cursor:wait; }
+.browser-tab-count { flex:0 0 auto; color:#6f84a2; font:8px 'DM Mono',monospace; letter-spacing:.6px; }
+@media (max-width:1150px) { .browser-tabbar { padding:0 7px; gap:5px; } .browser-tab { min-width:82px; } .browser-tab-count { display:none; } }

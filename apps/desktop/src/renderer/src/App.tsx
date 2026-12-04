@@ -3,11 +3,11 @@ import { ReactFlow,
   addEdge, Background, BackgroundVariant, Controls, MiniMap, MarkerType,
   useEdgesState, useNodesState, type Connection, type Edge, type Node
 } from '@xyflow/react';
-import { Play, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, Users, X, Trash2, CircleDot, Square, ListChecks } from 'lucide-react';
+import { Play, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, Users, X, Trash2, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, PanelTopClose } from 'lucide-react';
 import {
   createDefaultWorkflow, createWorkflowNode, getExecutionOrder,
   type ActionType, type ExecutionTarget, type RuntimeLog,
-  type WorkflowDefinition, type WorkflowNodeDefinition, type BrowserProfile, type RecordedAction
+  type WorkflowDefinition, type WorkflowNodeDefinition, type BrowserProfile, type RecordedAction, type RecorderTab
 } from '@bas/workflow-core';
 
 interface CanvasData extends Record<string, unknown> {
@@ -41,6 +41,9 @@ const actionButtons: { action: ActionType; label: string; icon: typeof Play }[] 
   { action: 'click', label: 'Click Element', icon: MousePointer2 },
   { action: 'typeText', label: 'Type Text', icon: Type },
   { action: 'selectOption', label: 'Select Option', icon: ListChecks },
+  { action: 'newTab', label: 'New Tab', icon: Plus },
+  { action: 'switchTab', label: 'Switch Tab', icon: ArrowLeftRight },
+  { action: 'closeTab', label: 'Close Tab', icon: PanelTopClose },
   { action: 'wait', label: 'Wait', icon: Timer },
   { action: 'screenshot', label: 'Screenshot', icon: Camera },
   { action: 'log', label: 'Log', icon: Terminal }
@@ -69,6 +72,7 @@ export default function App() {
   const [recording, setRecording] = useState(false);
   const [recordingBusy, setRecordingBusy] = useState(false);
   const [recordedActions, setRecordedActions] = useState<RecordedAction[]>([]);
+  const [recordingTabs, setRecordingTabs] = useState<RecorderTab[]>([]);
 
   const selected = nodes.find((node) => node.id === selectedId);
   const nodeTypes = useMemo(() => ({}), []);
@@ -91,6 +95,8 @@ export default function App() {
     setRecordedActions((items) => [...items, action]);
     setStatus('Recorded ' + action.label);
   }), []);
+
+  useEffect(() => window.bas.recorder.onTabs((tabs) => setRecordingTabs(tabs)), []);
 
   useEffect(() => window.bas.recorder.onSelector((selector) => {
     const targetId = selectedIdRef.current;
@@ -185,8 +191,9 @@ export default function App() {
     setRecordedActions([]);
     try {
       await window.bas.recorder.start(selectedProfileId);
+      setRecordingTabs(await window.bas.recorder.tabs());
       setRecording(true);
-      setStatus('Recording started. Interact with the opened Chromium window.');
+      setStatus('Recording started. Use the tab strip to manage Chromium tabs.');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Could not start browser recording.');
     } finally {
@@ -200,6 +207,7 @@ export default function App() {
     try {
       const actions = await window.bas.recorder.stop();
       setRecordedActions(actions);
+      setRecordingTabs([]);
       setRecording(false);
       appendRecordedActions(actions);
       setStatus('Recording stopped. ' + actions.length + ' action(s) added to the workflow.');
@@ -208,6 +216,34 @@ export default function App() {
     } finally {
       setRecording(false);
       setRecordingBusy(false);
+    }
+  };
+
+  const openRecorderTab = async () => {
+    if (!recording || recordingBusy) return;
+    try {
+      setRecordingTabs(await window.bas.recorder.newTab());
+      setStatus('New browser tab opened.');
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not open a new browser tab.');
+    }
+  };
+
+  const activateRecorderTab = async (tabId: string) => {
+    try {
+      setRecordingTabs(await window.bas.recorder.activateTab(tabId));
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not switch browser tabs.');
+    }
+  };
+
+  const closeRecorderTab = async (tabId: string) => {
+    if (recordingTabs.length <= 1) return;
+    try {
+      setRecordingTabs(await window.bas.recorder.closeTab(tabId));
+      setStatus('Browser tab closed.');
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not close browser tab.');
     }
   };
 
@@ -304,9 +340,12 @@ export default function App() {
     : selected?.data.action === 'click' ? 'selector'
     : selected?.data.action === 'typeText' ? 'selector'
     : selected?.data.action === 'selectOption' ? 'selector'
+    : selected?.data.action === 'newTab' || selected?.data.action === 'switchTab' || selected?.data.action === 'closeTab' ? 'tabName'
     : selected?.data.action === 'wait' ? 'durationMs'
     : selected?.data.action === 'log' ? 'message' : null;
-  const secondaryField = selected?.data.action === 'typeText' ? 'text' : selected?.data.action === 'selectOption' ? 'value' : null;
+  const secondaryField = selected?.data.action === 'typeText' ? 'text'
+    : selected?.data.action === 'selectOption' ? 'value'
+    : selected?.data.action === 'newTab' ? 'url' : null;
 
   return (
     <div className="app">
@@ -333,6 +372,25 @@ export default function App() {
           <button className="run" onClick={run} disabled={running || recording || recordingBusy}><Play size={14} fill="currentColor" /> {running ? 'Running...' : 'Run workflow'}</button>
         </div>
       </header>
+
+      {recording && (
+        <nav className="browser-tabbar" aria-label="Browser tabs">
+          <div className="browser-tab-list">
+            {recordingTabs.map((tab) => (
+              <div className={'browser-tab' + (tab.active ? ' active' : '')} key={tab.id}>
+                <button className="browser-tab-select" title={tab.url || tab.name} onClick={() => void activateRecorderTab(tab.id)}>
+                  <span className="browser-tab-title">{tab.title.trim() || tab.name}</span>
+                  <small>{tab.name}</small>
+                </button>
+                <button className="browser-tab-close" title="Close tab" aria-label={'Close ' + (tab.title || tab.name)}
+                  disabled={recordingTabs.length <= 1} onClick={() => void closeRecorderTab(tab.id)}><X size={12} /></button>
+              </div>
+            ))}
+          </div>
+          <button className="browser-tab-add" onClick={() => void openRecorderTab()} disabled={recordingBusy}><Plus size={13} /> New tab</button>
+          <span className="browser-tab-count">{recordingTabs.length} TABS</span>
+        </nav>
+      )}
 
       <main className="layout">
         <aside className="palette">
@@ -377,7 +435,7 @@ export default function App() {
             <div className="properties">
               <label>Node name<input value={selected.data.label} onChange={(event) => updateSelected('label', event.target.value)} /></label>
               <label>Action type<div className="readonly">{selected.data.action}</div></label>
-              {configField && <label>{configField === 'url' ? 'Website URL' : configField === 'selector' ? 'CSS selector' : configField === 'durationMs' ? 'Duration (ms)' : 'Log message'}
+              {configField && <label>{configField === 'url' ? 'Website URL' : configField === 'selector' ? 'CSS selector' : configField === 'tabName' ? 'Tab name' : configField === 'durationMs' ? 'Duration (ms)' : 'Log message'}
                 {configField === 'message' ? <textarea value={String(selected.data.config[configField] ?? '')} onChange={(event) => updateSelected(configField, event.target.value)} />
                   : configField === 'selector' ? <div className="selector-field-row">
                     <input type="text" value={String(selected.data.config[configField] ?? '')} onChange={(event) => updateSelected(configField, event.target.value)} />
@@ -386,7 +444,12 @@ export default function App() {
                   : <input type={configField === 'durationMs' ? 'number' : 'text'} value={String(selected.data.config[configField] ?? '')}
                     onChange={(event) => updateSelected(configField, configField === 'durationMs' ? Number(event.target.value) : event.target.value)} />}
               </label>}
-              {secondaryField && <label>{selected?.data.action === 'selectOption' ? 'Option value' : 'Text to enter'}<textarea value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} /></label>}
+              {secondaryField && <label>{selected?.data.action === 'selectOption' ? 'Option value' : selected?.data.action === 'newTab' ? 'Initial URL (optional)' : 'Text to enter'}
+                {selected?.data.action === 'newTab'
+                  ? <input type="url" placeholder="https://example.com" value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} />
+                  : <textarea value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} />}
+              </label>}
+              {(selected.data.action === 'newTab' || selected.data.action === 'switchTab' || selected.data.action === 'closeTab') && <div className="hint">Use a unique tab name. New Tab creates it; Switch Tab and Close Tab target that same name.</div>}
               {selected.data.action === 'screenshot' && <div className="hint">Full-page PNG will be saved in your Windows Pictures/BAS Studio folder.</div>}
               {selected.data.action === 'start' && <div className="hint">Connect Start to the first action in your workflow.</div>}
             </div>
@@ -437,7 +500,7 @@ export default function App() {
           </section>
         </div>
       )}
-      <footer><span>● Engine ready</span><span>{status}</span><span>BAS STUDIO · PHASE 2B</span></footer>
+      <footer><span>● Engine ready</span><span>{status}</span><span>BAS STUDIO · PHASE 2C</span></footer>
     </div>
   );
 }

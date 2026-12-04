@@ -33,6 +33,14 @@ A workflow stores metadata, action nodes, positions, configuration, and directed
 - Recorded steps are converted into ordinary workflow nodes; they remain editable and use the same validated sequential runner.
 - The profile lock is shared with workflow execution so the same Chromium user-data directory is never opened by two BAS sessions simultaneously.
 
+## Multi-tab management (Phase 2C)
+- The recorder assigns stable per-session tab IDs for UI operations and workflow aliases (main, tab2, tab3, etc.) for serialized workflow steps.
+- The renderer receives tab snapshots through a typed preload event; it never receives BrowserContext or Page objects.
+- Tab creation, focus changes and closes are normalized into New Tab, Switch Tab and Close Tab workflow actions.
+- The local runtime maintains a page registry, automatically registers popup tabs, and resolves named aliases for subsequent steps.
+- Closing the final remaining tab is rejected so the active browser context remains usable.
+- Tab IDs are ephemeral to a recording session; workflow definitions use stable tab names instead.
+
 ## Workflow execution semantics
 The current engine supports a single sequential path from Start. It rejects branching, merges, disconnected nodes and cycles. This is deliberate: topological sorting alone can produce misleading execution order for a branched graph when conditions and branch semantics do not yet exist.
 
@@ -42,7 +50,8 @@ The runner accepts local or cloud. Local is implemented. Cloud deliberately retu
 ## Roadmap
 - Phase 1: desktop shell, visual canvas, workflow JSON, local Playwright actions, execution logs.
 - Phase 2A: persistent profiles, profile management, safe sequential workflow validation.
-- Phase 2B: browser recorder implemented for navigation, clicks, text entry and single-select controls. Next: multi-tab, proxy/session management, retries and cancellation.
+- Phase 2B: browser recorder and selector picker implemented.
+- Phase 2C: multi-tab recorder controls and named-tab workflow actions implemented. Next: proxy/session management, retries and cancellation.
 - Phase 3: conditions, loops, variables, data tables, reusable subflows, permissioned JavaScript sandbox.
 - Phase 4: API, PostgreSQL, authentication, Redis/BullMQ, cloud workers, concurrency and usage metering.
 - Phase 5: credential vault, signed installer, auto-update, billing, licensing, observability, audit events and security review.

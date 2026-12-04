@@ -14,6 +14,8 @@ BAS Studio is a Windows-first hybrid browser automation platform. It is being de
 - Profile creation, selection and deletion from the desktop UI
 - Visible browser recorder for navigation, clicks, text fields and single-select controls
 - In-browser selector picker with hover highlighting and one-click CSS selector capture
+- Multi-tab recorder controls: create, focus and close tabs
+- Workflow actions for named tabs: New Tab, Switch Tab and Close Tab
 - Password, one-time-code and other sensitive credential fields are excluded from recording
 - One active workflow per profile to avoid Chromium user-data directory conflicts
 - Cloud runtime adapter boundary (cloud workers are not enabled yet)
@@ -45,11 +47,11 @@ The NSIS installer is generated in apps/desktop/release.
 
 ## Supported workflow actions
 
-Start, Open URL, Click Element, Type Text, Wait, Screenshot, and Log.
+Start, Open URL, Click Element, Type Text, Select Option, New Tab, Switch Tab, Close Tab, Wait, Screenshot, and Log.
 
-Phase 2A adds persistent local browser profiles. Phase 2B adds a visible Chromium recorder that converts captured browser actions into editable workflow nodes. Each profile has its own Chromium user-data directory. A profile can execute one workflow at a time; select a different profile to run another local workflow concurrently.
+Phase 2A adds persistent local browser profiles. Phase 2B adds a visible Chromium recorder and selector picker. Phase 2C adds live tab management and named-tab workflow actions. Each profile has its own Chromium user-data directory. A profile can execute one workflow at a time; select a different profile to run another local workflow concurrently.
 
-The recorder supports navigation, button/link clicks, text entry and single-select dropdowns. The selector picker highlights page elements and applies the selected CSS selector to the active node. Captured steps are appended to the current workflow as editable nodes. The current workflow executor intentionally supports a single sequential path. Branching, merges, cycles, conditions, loops and parallel execution are rejected instead of being run in an ambiguous order.
+The recorder supports navigation, button/link clicks, text entry and single-select dropdowns. The selector picker highlights page elements and applies the selected CSS selector to the active node. The recorder tab strip can create, focus and close tabs; tab changes are captured as named workflow actions. Workflow runs can create, switch between and close named tabs. Captured steps are appended to the current workflow as editable nodes. The current workflow executor intentionally supports a single sequential path. Branching, merges, cycles, conditions, loops and parallel execution are rejected instead of being run in an ambiguous order.
 
 ## Hybrid execution model
 

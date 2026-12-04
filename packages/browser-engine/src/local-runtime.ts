@@ -36,7 +36,34 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
         headless: false,
         acceptDownloads: true
       });
-      page = context.pages()[0] ?? await context.newPage();
+      const initialPages = context.pages();
+      if (initialPages.length === 0) initialPages.push(await context.newPage());
+      page = initialPages[0];
+      const tabs = new Map<string, Page>();
+      const pageAliases = new Map<Page, string>();
+      const registerTab = (tabName: string, tabPage: Page): void => {
+        if (pageAliases.has(tabPage)) return;
+        tabs.set(tabName, tabPage);
+        pageAliases.set(tabPage, tabName);
+        tabPage.on('close', () => {
+          const currentName = pageAliases.get(tabPage);
+          if (currentName) tabs.delete(currentName);
+          pageAliases.delete(tabPage);
+          if (page === tabPage) {
+            const nextPage = [...tabs.values()].find((candidate) => !candidate.isClosed());
+            if (nextPage) {
+              page = nextPage;
+              void nextPage.bringToFront();
+            }
+          }
+        });
+      };
+      initialPages.forEach((tabPage, index) => registerTab(index === 0 ? 'main' : 'tab' + (index + 1), tabPage));
+      let nextTabNumber = initialPages.length + 1;
+      context.on('page', (tabPage) => {
+        if (pageAliases.has(tabPage)) return;
+        registerTab('tab' + nextTabNumber++, tabPage);
+      });
 
       for (const node of nodes) {
         emitLog(emit, 'info', 'Running: ' + node.data.label, node.id);
@@ -73,6 +100,51 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             const value = text(node, 'value');
             await page.locator(selector).first().selectOption(value, { timeout: 15000 });
             emitLog(emit, 'success', 'Selected option in ' + selector, node.id);
+            break;
+          }
+          case 'newTab': {
+            const tabName = text(node, 'tabName').trim();
+            if (!/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/.test(tabName)) throw new Error('New Tab requires a valid tab name (letters, numbers, _ or -).');
+            if (tabs.has(tabName)) throw new Error('A browser tab named "' + tabName + '" already exists.');
+            const initialUrl = text(node, 'url').trim();
+            let parsedUrl: URL | undefined;
+            if (initialUrl) {
+              try { parsedUrl = new URL(initialUrl); } catch { throw new Error('New Tab URL must be a valid http:// or https:// address.'); }
+              if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') throw new Error('Only http:// and https:// URLs are supported for a new tab.');
+            }
+            const newPage = await context.newPage();
+            const generatedName = pageAliases.get(newPage);
+            if (generatedName) tabs.delete(generatedName);
+            pageAliases.set(newPage, tabName);
+            tabs.set(tabName, newPage);
+            page = newPage;
+            await page.bringToFront();
+            if (parsedUrl) await page.goto(parsedUrl.toString(), { waitUntil: 'domcontentloaded', timeout: 30000 });
+            emitLog(emit, 'success', 'Opened new tab "' + tabName + '".', node.id);
+            break;
+          }
+          case 'switchTab': {
+            const tabName = text(node, 'tabName').trim();
+            const targetPage = tabs.get(tabName);
+            if (!targetPage || targetPage.isClosed()) throw new Error('Browser tab "' + tabName + '" was not found.');
+            page = targetPage;
+            await page.bringToFront();
+            emitLog(emit, 'success', 'Switched to tab "' + tabName + '".', node.id);
+            break;
+          }
+          case 'closeTab': {
+            const tabName = text(node, 'tabName').trim();
+            const targetPage = tabs.get(tabName);
+            if (!targetPage || targetPage.isClosed()) throw new Error('Browser tab "' + tabName + '" was not found.');
+            if (tabs.size <= 1) throw new Error('The last open browser tab cannot be closed.');
+            const wasActive = page === targetPage;
+            await targetPage.close();
+            const remaining = [...tabs.values()].find((candidate) => !candidate.isClosed());
+            if (wasActive && remaining) {
+              page = remaining;
+              await page.bringToFront();
+            }
+            emitLog(emit, 'success', 'Closed tab "' + tabName + '".', node.id);
             break;
           }
           case 'wait': {

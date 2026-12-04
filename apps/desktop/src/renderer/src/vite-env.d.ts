@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import type { BrowserProfile, ExecutionResult, ExecutionTarget, RecordedAction, RuntimeLog, WorkflowDefinition } from '@bas/workflow-core';
+import type { BrowserProfile, ExecutionResult, ExecutionTarget, RecordedAction, RecorderTab, RuntimeLog, WorkflowDefinition } from '@bas/workflow-core';
 
 declare global {
   interface Window {
@@ -17,6 +17,11 @@ declare global {
         start(profileId: string): Promise<{ profileId: string }>;
         stop(): Promise<RecordedAction[]>;
         pickSelector(): Promise<void>;
+        tabs(): Promise<RecorderTab[]>;
+        newTab(): Promise<RecorderTab[]>;
+        activateTab(tabId: string): Promise<RecorderTab[]>;
+        closeTab(tabId: string): Promise<RecorderTab[]>;
+        onTabs(callback: (tabs: RecorderTab[]) => void): () => void;
         onSelector(callback: (selector: string) => void): () => void;
         onAction(callback: (action: RecordedAction) => void): () => void;
       };

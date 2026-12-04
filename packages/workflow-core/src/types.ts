@@ -1,5 +1,12 @@
-export type ActionType = 'start' | 'openUrl' | 'click' | 'typeText' | 'selectOption' | 'wait' | 'screenshot' | 'log';
-export type RecordedActionType = Extract<ActionType, 'openUrl' | 'click' | 'typeText' | 'selectOption'>;
+export type ActionType = 'start' | 'openUrl' | 'click' | 'typeText' | 'selectOption' | 'newTab' | 'switchTab' | 'closeTab' | 'wait' | 'screenshot' | 'log';
+export type RecordedActionType = Extract<ActionType, 'openUrl' | 'click' | 'typeText' | 'selectOption' | 'newTab' | 'switchTab' | 'closeTab'>;
+export interface RecorderTab {
+  id: string;
+  name: string;
+  title: string;
+  url: string;
+  active: boolean;
+}
 
 export interface RecordedAction {
   action: RecordedActionType;

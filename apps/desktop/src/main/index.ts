@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deserializeWorkflow, validateWorkflow } from '@bas/workflow-core';
-import type { BrowserProfile, ExecutionTarget, RecordedAction, WorkflowDefinition } from '@bas/workflow-core';
+import type { BrowserProfile, ExecutionTarget, RecordedAction, RecorderTab, WorkflowDefinition } from '@bas/workflow-core';
 import { WorkflowRunner } from '@bas/browser-engine';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
@@ -21,6 +21,11 @@ interface RecorderSession {
   attachedPages: WeakSet<Page>;
   lastInteractionAt: number;
   sendSelector: (selector: string) => void;
+  sendTabs: (tabs: RecorderTab[]) => void;
+  tabIds: Map<Page, string>;
+  tabNames: Map<Page, string>;
+  activeTabId: string | null;
+  nextTabNumber: number;
 }
 let activeRecorder: RecorderSession | null = null;
 
@@ -68,6 +73,14 @@ const recorderInitScript = String.raw`
     return parts.join(' > ');
   };
   window.__basGetSelector = selectorFor;
+  const reportTabFocus = () => {
+    if (document.visibilityState !== 'visible') return;
+    try {
+      if (typeof window.__basTabFocused === 'function') void window.__basTabFocused();
+    } catch {}
+  };
+  window.addEventListener('focus', reportTabFocus);
+  document.addEventListener('visibilitychange', reportTabFocus);
   document.addEventListener('click', (event) => {
     if (window.__basPickingSelector) return;
     const target = event.target;
@@ -232,6 +245,30 @@ function normalizeRecordedAction(input: unknown): RecordedAction | null {
   if (!candidate.config || typeof candidate.config !== 'object' || Array.isArray(candidate.config)) return null;
   const config = candidate.config as Record<string, unknown>;
 
+  if (candidate.action === 'newTab') {
+    const tabName = typeof config.tabName === 'string' ? config.tabName.trim() : '';
+    if (!/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/.test(tabName)) return null;
+    const urlValue = typeof config.url === 'string' ? config.url.trim() : '';
+    if (urlValue.length > 2048) return null;
+    if (urlValue) {
+      try {
+        const url = new URL(urlValue);
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+        return { action: 'newTab', label: 'New Tab', config: { tabName, url: url.toString() } };
+      } catch {
+        return null;
+      }
+    }
+    return { action: 'newTab', label: 'New Tab', config: { tabName } };
+  }
+  if (candidate.action === 'switchTab' || candidate.action === 'closeTab') {
+    const tabName = typeof config.tabName === 'string' ? config.tabName.trim() : '';
+    if (!/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/.test(tabName)) return null;
+    return candidate.action === 'switchTab'
+      ? { action: 'switchTab', label: 'Switch Tab', config: { tabName } }
+      : { action: 'closeTab', label: 'Close Tab', config: { tabName } };
+  }
+
   if (candidate.action === 'openUrl') {
     if (typeof config.url !== 'string' || config.url.length > 2048) return null;
     try {
@@ -264,11 +301,42 @@ function emitRecordedAction(session: RecorderSession, action: RecordedAction): v
   session.send(action);
 }
 
-function attachRecorderPage(session: RecorderSession, page: Page): void {
+async function publishRecorderTabs(session: RecorderSession): Promise<RecorderTab[]> {
+  const pages = session.context.pages();
+  if (!pages.some((page) => session.tabIds.get(page) === session.activeTabId)) {
+    session.activeTabId = pages.length ? session.tabIds.get(pages[0]) ?? null : null;
+  }
+  const tabs = await Promise.all(pages.map(async (page) => ({
+    id: session.tabIds.get(page) ?? '',
+    name: session.tabNames.get(page) ?? 'tab',
+    title: await page.title().catch(() => ''),
+    url: page.url(),
+    active: session.tabIds.get(page) === session.activeTabId
+  })));
+  session.sendTabs(tabs.filter((tab) => Boolean(tab.id)));
+  return tabs.filter((tab) => Boolean(tab.id));
+}
+
+function attachRecorderPage(session: RecorderSession, page: Page, recordCreation = true): void {
   if (session.attachedPages.has(page)) return;
   session.attachedPages.add(page);
+  const tabId = randomUUID();
+  const tabName = session.tabIds.size === 0 ? 'main' : 'tab' + session.nextTabNumber++;
+  session.tabIds.set(page, tabId);
+  session.tabNames.set(page, tabName);
+  if (!session.activeTabId) session.activeTabId = tabId;
+
+  if (recordCreation && activeRecorder === session && Date.now() - session.lastInteractionAt >= 1600) {
+    const action = normalizeRecordedAction({ action: 'newTab', config: { tabName } });
+    if (action) emitRecordedAction(session, action);
+  }
+
+  const publish = () => { void publishRecorderTabs(session); };
+  page.on('domcontentloaded', publish);
+  page.on('load', publish);
   page.on('framenavigated', (frame) => {
     if (frame !== page.mainFrame()) return;
+    publish();
     const url = frame.url();
     if (!url.startsWith('http://') && !url.startsWith('https://')) return;
     if (Date.now() - session.lastInteractionAt < 1600) {
@@ -278,8 +346,21 @@ function attachRecorderPage(session: RecorderSession, page: Page): void {
     const action = normalizeRecordedAction({ action: 'openUrl', config: { url } });
     if (action) emitRecordedAction(session, action);
   });
+  page.on('close', () => {
+    if (activeRecorder === session) {
+      const action = normalizeRecordedAction({ action: 'closeTab', config: { tabName } });
+      if (action) emitRecordedAction(session, action);
+    }
+    session.tabIds.delete(page);
+    session.tabNames.delete(page);
+    if (session.activeTabId === tabId) {
+      const nextPage = session.context.pages()[0];
+      session.activeTabId = nextPage ? session.tabIds.get(nextPage) ?? null : null;
+    }
+    publish();
+  });
+  publish();
 }
-
 function safeName(value: string): string {
   return Array.from(value).map((char) => '<>:"/\\|?*'.includes(char) || char.charCodeAt(0) < 32 ? '-' : char).join('').trim().slice(0, 80) || 'workflow';
 }
@@ -351,8 +432,15 @@ function registerIpc(): void {
         sendSelector: (selector) => {
           if (!event.sender.isDestroyed()) event.sender.send('recorder:selector', selector);
         },
+        sendTabs: (tabs) => {
+          if (!event.sender.isDestroyed()) event.sender.send('recorder:tabs', tabs);
+        },
         attachedPages: new WeakSet<Page>(),
-        lastInteractionAt: 0
+        lastInteractionAt: 0,
+        tabIds: new Map<Page, string>(),
+        tabNames: new Map<Page, string>(),
+        activeTabId: null,
+        nextTabNumber: 2
       };
       activeRecorder = session;
       await context.exposeBinding('__basRecord', (_source, input: unknown) => {
@@ -366,14 +454,24 @@ function registerIpc(): void {
         if (activeRecorder !== session || typeof selector !== 'string' || selector.length > 500) return;
         session.sendSelector(selector);
       });
+      await context.exposeBinding('__basTabFocused', (source) => {
+        if (activeRecorder !== session || !source.page) return;
+        const tabId = session.tabIds.get(source.page);
+        const tabName = session.tabNames.get(source.page);
+        if (!tabId || !tabName) return;
+        if (session.activeTabId !== tabId) {
+          session.activeTabId = tabId;
+          const action = normalizeRecordedAction({ action: 'switchTab', config: { tabName } });
+          if (action) emitRecordedAction(session, action);
+        }
+        void publishRecorderTabs(session);
+      });
       await context.addInitScript(recorderInitScript);
-      context.on('page', (page) => attachRecorderPage(session, page));
       const pages = context.pages();
-      if (pages.length === 0) {
-        attachRecorderPage(session, await context.newPage());
-      } else {
-        pages.forEach((page) => attachRecorderPage(session, page));
-      }
+      if (pages.length === 0) pages.push(await context.newPage());
+      pages.forEach((page) => attachRecorderPage(session, page, false));
+      context.on('page', (page) => attachRecorderPage(session, page, true));
+      await publishRecorderTabs(session);
       return { profileId: requestedProfileId };
     } catch (error) {
       activeRecorder = null;
@@ -387,6 +485,7 @@ function registerIpc(): void {
     const session = activeRecorder;
     if (!session) return [];
     activeRecorder = null;
+    session.sendTabs([]);
     try {
       await session.context.close().catch(() => undefined);
       return [...session.actions];
@@ -395,10 +494,60 @@ function registerIpc(): void {
     }
   });
 
+  ipcMain.handle('recorder:tabs', async () => {
+    const session = activeRecorder;
+    if (!session) return [];
+    return publishRecorderTabs(session);
+  });
+
+  ipcMain.handle('recorder:new-tab', async () => {
+    const session = activeRecorder;
+    if (!session) throw new Error('Start browser recording before opening a new tab.');
+    session.lastInteractionAt = 0;
+    const page = await session.context.newPage();
+    const tabId = session.tabIds.get(page);
+    if (!tabId) attachRecorderPage(session, page, false);
+    session.activeTabId = session.tabIds.get(page) ?? null;
+    await page.bringToFront();
+    return publishRecorderTabs(session);
+  });
+
+  ipcMain.handle('recorder:activate-tab', async (_event, tabId: unknown) => {
+    const session = activeRecorder;
+    if (!session || typeof tabId !== 'string') throw new Error('A valid recording tab is required.');
+    const page = session.context.pages().find((item) => session.tabIds.get(item) === tabId);
+    if (!page) throw new Error('The selected browser tab is no longer open.');
+    const tabName = session.tabNames.get(page);
+    if (!tabName) throw new Error('The selected browser tab is not registered.');
+    if (session.activeTabId !== tabId) {
+      session.activeTabId = tabId;
+      const action = normalizeRecordedAction({ action: 'switchTab', config: { tabName } });
+      if (action) emitRecordedAction(session, action);
+    }
+    await page.bringToFront();
+    return publishRecorderTabs(session);
+  });
+
+  ipcMain.handle('recorder:close-tab', async (_event, tabId: unknown) => {
+    const session = activeRecorder;
+    if (!session || typeof tabId !== 'string') throw new Error('A valid recording tab is required.');
+    const pages = session.context.pages();
+    if (pages.length <= 1) throw new Error('Keep at least one browser tab open while recording.');
+    const page = pages.find((item) => session.tabIds.get(item) === tabId);
+    if (!page) throw new Error('The selected browser tab is no longer open.');
+    await page.close();
+    const remaining = session.context.pages();
+    if (remaining.length && !remaining.some((item) => session.tabIds.get(item) === session.activeTabId)) {
+      session.activeTabId = session.tabIds.get(remaining[0]) ?? null;
+      await remaining[0].bringToFront();
+    }
+    return publishRecorderTabs(session);
+  });
+
   ipcMain.handle('recorder:pick-selector', async () => {
     const session = activeRecorder;
     if (!session) throw new Error('Start browser recording before using the selector picker.');
-    const page = session.context.pages()[0];
+    const page = session.context.pages().find((item) => session.tabIds.get(item) === session.activeTabId) ?? session.context.pages()[0];
     if (!page) throw new Error('The recording browser has no active page.');
     await page.bringToFront();
     await page.evaluate(() => {

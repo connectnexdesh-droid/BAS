@@ -267,7 +267,7 @@ async function testProxyProfileSettings(profileIdInput: unknown, input: unknown)
   };
   const proxy: ProxyLaunchOptions = {
     server: proxyServer(settings),
-    ...(settings.bypass ? { bypass: settings.bypass } : {}),
+    // The connection test intentionally bypasses the profile bypass list so it always tests the proxy endpoint.
     ...(settings.username && settings.password ? { username: settings.username, password: settings.password } : {})
   };
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
@@ -276,7 +276,14 @@ async function testProxyProfileSettings(profileIdInput: unknown, input: unknown)
     const page = await browser.newPage();
     const response = await page.goto('https://example.com', { waitUntil: 'domcontentloaded', timeout: 20000 });
     if (!response) return { success: false, message: 'The proxy did not return a response from the test website.' };
-    return { success: true, statusCode: response.status(), message: 'Proxy connection succeeded (HTTP ' + response.status() + ').' };
+    const statusCode = response.status();
+    if (statusCode === 407) {
+      return { success: false, statusCode, message: 'Proxy authentication failed (HTTP 407). Check the username and password.' };
+    }
+    if (statusCode >= 400) {
+      return { success: false, statusCode, message: 'The proxy returned HTTP ' + statusCode + ' for the test website.' };
+    }
+    return { success: true, statusCode, message: 'Proxy connection succeeded (HTTP ' + statusCode + ').' };
   } catch {
     return { success: false, message: 'Proxy connection failed. Check the host, port, protocol, credentials and network access.' };
   } finally {

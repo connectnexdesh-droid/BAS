@@ -35,6 +35,7 @@ const api = {
       ipcRenderer.invoke('automation:start', workflow, target),
     pause: (runId: string): Promise<ExecutionState> => ipcRenderer.invoke('automation:pause', runId),
     resume: (runId: string): Promise<ExecutionState> => ipcRenderer.invoke('automation:resume', runId),
+    step: (runId: string): Promise<ExecutionState> => ipcRenderer.invoke('automation:step', runId),
     stop: (runId: string): Promise<ExecutionState> => ipcRenderer.invoke('automation:stop', runId),
     onState: (callback: (event: ExecutionStateEvent) => void): (() => void) => {
       const listener = (_event: IpcRendererEvent, event: ExecutionStateEvent) => callback(event);

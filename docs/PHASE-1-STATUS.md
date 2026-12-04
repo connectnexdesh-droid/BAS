@@ -35,7 +35,8 @@
 - [x] Bounded retries for Open URL, Type Text, Select Option and Screenshot on transient failures
 - [x] No automatic retries for click/tab actions with possible duplicate side effects
 - [ ] Workflow-wide timeout and configurable failure routing
-- [ ] Step debugging, persistent history and crash recovery
+- [x] Single-step a paused workflow for one complete action
+- [ ] Run from selected action, persistent history and crash recovery
 
 ## Current limitations
 - The workflow runner supports only a single sequential path.
@@ -53,4 +54,5 @@
 4. Confirm tabs can be created, selected and closed while keeping at least one tab open.
 5. Stop recording and confirm the Chromium session closes and recorded actions are appended.
 6. Run a simple sequential workflow and confirm its Chromium session closes after completion.
-7. Confirm the application has no Browser Profiles or Proxy Pools navigation or IPC methods.
+7. Pause a workflow, step once, and confirm exactly one action completes before it pauses again.
+8. Confirm the application has no Browser Profiles or Proxy Pools navigation or IPC methods.

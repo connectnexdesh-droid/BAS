@@ -18,6 +18,7 @@ export class ExecutionControl {
   private pausedGate: Promise<void> | null = null;
   private releasePause: (() => void) | null = null;
   private completedSteps = 0;
+  private pauseAfterNextStep = false;
   private readonly listeners = new Set<StateListener>();
 
   get state(): ExecutionState {
@@ -54,6 +55,19 @@ export class ExecutionControl {
     if (this.currentState !== 'paused') {
       throw new Error('Only a paused execution can be resumed.');
     }
+    this.pauseAfterNextStep = false;
+    this.releasePausedExecution();
+  }
+
+  step(): void {
+    if (this.currentState !== 'paused') {
+      throw new Error('Execution must be paused before stepping.');
+    }
+    this.pauseAfterNextStep = true;
+    this.releasePausedExecution();
+  }
+
+  private releasePausedExecution(): void {
     const release = this.releasePause;
     this.pausedGate = null;
     this.releasePause = null;
@@ -64,6 +78,7 @@ export class ExecutionControl {
   stop(): void {
     if (this.isTerminal() || this.currentState === 'stopping') return;
     this.stopRequested = true;
+    this.pauseAfterNextStep = false;
     this.transition('stopping');
     const release = this.releasePause;
     this.pausedGate = null;
@@ -73,6 +88,10 @@ export class ExecutionControl {
 
   markStepCompleted(): void {
     this.completedSteps += 1;
+    if (this.pauseAfterNextStep && this.currentState === 'running') {
+      this.pauseAfterNextStep = false;
+      this.pause();
+    }
   }
 
   async checkpoint(): Promise<void> {

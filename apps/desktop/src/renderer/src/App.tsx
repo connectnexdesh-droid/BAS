@@ -3,7 +3,7 @@ import { ReactFlow,
   addEdge, Background, BackgroundVariant, Controls, MiniMap, MarkerType,
   useEdgesState, useNodesState, type Connection, type Edge, type Node
 } from '@xyflow/react';
-import { Play, Pause, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, PanelTopClose } from 'lucide-react';
+import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, PanelTopClose } from 'lucide-react';
 import {
   ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, ACTION_TIMEOUT_MAX_MS, ACTION_TIMEOUT_MIN_MS,
   RETRYABLE_ACTIONS, TIMED_ACTIONS,
@@ -334,6 +334,17 @@ export default function App() {
     }
   };
 
+  const stepExecution = async () => {
+    const runId = runIdRef.current;
+    if (!runId || !running || !paused) return;
+    try {
+      await window.bas.automation.step(runId);
+      setStatus('Executing one action, then pausing again...');
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not step execution.');
+    }
+  };
+
   const stopExecution = async () => {
     const runId = runIdRef.current;
     if (!runId || !running) return;
@@ -375,6 +386,7 @@ export default function App() {
           <button className="secondary" onClick={save}><Save size={15} /> Save</button>
           {running && !paused && <button className="secondary" onClick={() => void pauseExecution()}><Pause size={14} /> Pause</button>}
           {running && paused && <button className="secondary" onClick={() => void resumeExecution()}><Play size={14} /> Resume</button>}
+          {running && paused && <button className="secondary" onClick={() => void stepExecution()}><StepForward size={14} /> Step</button>}
           {running && <button className="secondary" onClick={() => void stopExecution()}><Square size={13} /> Stop</button>}
           <button className="run" onClick={run} disabled={running || recording || recordingBusy}><Play size={14} fill="currentColor" /> {running ? 'Running...' : 'Run workflow'}</button>
         </div>

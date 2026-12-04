@@ -24,6 +24,7 @@ declare global {
         start(workflow: WorkflowDefinition, target?: ExecutionTarget): Promise<{ runId: string }>;
         pause(runId: string): Promise<ExecutionState>;
         resume(runId: string): Promise<ExecutionState>;
+        step(runId: string): Promise<ExecutionState>;
         stop(runId: string): Promise<ExecutionState>;
         onState(callback: (event: ExecutionStateEvent) => void): () => void;
         onResult(callback: (result: ExecutionResult) => void): () => void;

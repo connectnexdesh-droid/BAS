@@ -554,6 +554,12 @@ function registerIpc(): void {
     return control.state;
   });
 
+  ipcMain.handle('automation:step', async (event, runId: unknown) => {
+    const control = requireOwnedExecution(event.sender.id, runId);
+    control.step();
+    return control.state;
+  });
+
   ipcMain.handle('automation:stop', async (event, runId: unknown) => {
     const control = requireOwnedExecution(event.sender.id, runId);
     control.stop();

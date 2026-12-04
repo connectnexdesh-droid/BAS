@@ -86,7 +86,8 @@ The current runner supports only a single sequential path and a small action set
 - [x] Per-run ownership checks so one renderer window cannot control another window's execution.
 - [x] Responsive, pause-aware Wait action.
 - [x] Browser context cleanup after completion, failure or cancellation.
-- [ ] Run one action / step over / restart from a selected step.
+- [x] Step through the next action while paused; automatically pause again after that action.
+- [ ] Run one action independently / restart from a selected step.
 - [x] Per-action timeout configuration for navigation, selector and screenshot actions.
 - [x] Bounded retries (maximum three) for selected idempotent actions on transient timeout/network failures.
 - [x] Automatic retries disabled for clicks and tab-management actions to avoid duplicate side effects.

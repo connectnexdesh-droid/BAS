@@ -3,11 +3,11 @@ import { ReactFlow,
   addEdge, Background, BackgroundVariant, Controls, MiniMap, MarkerType,
   useEdgesState, useNodesState, type Connection, type Edge, type Node
 } from '@xyflow/react';
-import { Play, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, Users, X, Trash2, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, PanelTopClose } from 'lucide-react';
+import { Play, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, Users, X, Trash2, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, PanelTopClose, ShieldCheck, Wifi } from 'lucide-react';
 import {
   createDefaultWorkflow, createWorkflowNode, getExecutionOrder,
   type ActionType, type ExecutionTarget, type RuntimeLog,
-  type WorkflowDefinition, type WorkflowNodeDefinition, type BrowserProfile, type RecordedAction, type RecorderTab
+  type WorkflowDefinition, type WorkflowNodeDefinition, type BrowserProfile, type RecordedAction, type RecorderTab, type ProxyProfileSettings, type ProxySettingsInput, type ProxyTestResult, type ProxyProtocol
 } from '@bas/workflow-core';
 
 interface CanvasData extends Record<string, unknown> {
@@ -16,6 +16,18 @@ interface CanvasData extends Record<string, unknown> {
   config: Record<string, string | number | boolean>;
 }
 type CanvasNode = Node<CanvasData>;
+
+interface ProxyFormState {
+  enabled: boolean;
+  protocol: ProxyProtocol;
+  host: string;
+  port: string;
+  bypass: string;
+  username: string;
+  password: string;
+  clearCredentials: boolean;
+  hasCredentials: boolean;
+}
 
 function fromWorkflow(nodes: WorkflowNodeDefinition[]): CanvasNode[] {
   return nodes.map((node) => ({
@@ -73,6 +85,15 @@ export default function App() {
   const [recordingBusy, setRecordingBusy] = useState(false);
   const [recordedActions, setRecordedActions] = useState<RecordedAction[]>([]);
   const [recordingTabs, setRecordingTabs] = useState<RecorderTab[]>([]);
+  const [proxyProfileId, setProxyProfileId] = useState<string | null>(null);
+  const [proxyForm, setProxyForm] = useState<ProxyFormState>({
+    enabled: false, protocol: 'http', host: '', port: '8080', bypass: '',
+    username: '', password: '', clearCredentials: false, hasCredentials: false
+  });
+  const [proxyError, setProxyError] = useState('');
+  const [proxyBusy, setProxyBusy] = useState(false);
+  const [proxyTesting, setProxyTesting] = useState(false);
+  const [proxyTestResult, setProxyTestResult] = useState<ProxyTestResult | null>(null);
 
   const selected = nodes.find((node) => node.id === selectedId);
   const nodeTypes = useMemo(() => ({}), []);
@@ -295,6 +316,77 @@ export default function App() {
     }
   };
 
+  const openProxySettings = async (profileId: string) => {
+    setProxyError('');
+    setProxyTestResult(null);
+    setProxyBusy(true);
+    try {
+      const settings = await window.bas.profiles.getProxy(profileId);
+      setProxyForm({
+        enabled: settings.enabled,
+        protocol: settings.protocol,
+        host: settings.host,
+        port: String(settings.port),
+        bypass: settings.bypass,
+        username: '',
+        password: '',
+        clearCredentials: false,
+        hasCredentials: settings.hasCredentials
+      });
+      setProxyProfileId(profileId);
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : 'Could not load proxy settings.');
+    } finally {
+      setProxyBusy(false);
+    }
+  };
+
+  const proxyPayload = (): ProxySettingsInput => ({
+    enabled: proxyForm.enabled,
+    protocol: proxyForm.protocol,
+    host: proxyForm.host.trim(),
+    port: Number(proxyForm.port),
+    bypass: proxyForm.bypass.trim(),
+    username: proxyForm.username,
+    password: proxyForm.password,
+    clearCredentials: proxyForm.clearCredentials
+  });
+
+  const saveProxy = async () => {
+    if (!proxyProfileId || proxyBusy) return;
+    setProxyBusy(true);
+    setProxyError('');
+    setProxyTestResult(null);
+    try {
+      const saved = await window.bas.profiles.saveProxy(proxyProfileId, proxyPayload());
+      setProxyForm((current) => ({
+        ...current, enabled: saved.enabled, protocol: saved.protocol, host: saved.host,
+        port: String(saved.port), bypass: saved.bypass, username: '', password: '',
+        clearCredentials: false, hasCredentials: saved.hasCredentials
+      }));
+      setStatus('Proxy settings saved for ' + (profiles.find((item) => item.id === proxyProfileId)?.name ?? 'profile') + '.');
+    } catch (error) {
+      setProxyError(error instanceof Error ? error.message : 'Could not save proxy settings.');
+    } finally {
+      setProxyBusy(false);
+    }
+  };
+
+  const testProxy = async () => {
+    if (!proxyProfileId || proxyTesting) return;
+    setProxyTesting(true);
+    setProxyError('');
+    setProxyTestResult(null);
+    try {
+      const result = await window.bas.profiles.testProxy(proxyProfileId, proxyPayload());
+      setProxyTestResult(result);
+    } catch (error) {
+      setProxyError(error instanceof Error ? error.message : 'Could not test the proxy connection.');
+    } finally {
+      setProxyTesting(false);
+    }
+  };
+
   const save = async () => {
     try {
       const file = await window.bas.workflows.save(currentWorkflow());
@@ -489,6 +581,7 @@ export default function App() {
               {profiles.map((profile) => (
                 <div className={'profile-row' + (selectedProfileId === profile.id ? ' active' : '')} key={profile.id}>
                   <div className="profile-row-copy"><strong>{profile.name}</strong><small>{profile.id === 'default' ? 'Default profile · cannot be deleted' : 'Created ' + new Date(profile.createdAt).toLocaleDateString()}</small></div>
+                  <button className="profile-proxy-button" disabled={profileBusy || proxyBusy} onClick={() => void openProxySettings(profile.id)}><ShieldCheck size={12} /> Proxy</button>
                   {selectedProfileId === profile.id
                     ? <span className="profile-active-label">ACTIVE</span>
                     : <button className="profile-use-button" onClick={() => setSelectedProfileId(profile.id)}>Use</button>}
@@ -500,7 +593,57 @@ export default function App() {
           </section>
         </div>
       )}
-      <footer><span>● Engine ready</span><span>{status}</span><span>BAS STUDIO · PHASE 2C</span></footer>
+
+      {proxyProfileId && (
+        <div className="proxy-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !proxyBusy && !proxyTesting) setProxyProfileId(null); }}>
+          <section className="proxy-modal" role="dialog" aria-modal="true" aria-labelledby="proxy-modal-title" onMouseDown={(event) => event.stopPropagation()}>
+            <div className="proxy-modal-header">
+              <div><h2 id="proxy-modal-title">Proxy settings</h2><p>{profiles.find((item) => item.id === proxyProfileId)?.name ?? 'Browser profile'} · Applied to recording and local automation</p></div>
+              <button className="profile-close-button" onClick={() => setProxyProfileId(null)} aria-label="Close proxy settings" disabled={proxyBusy || proxyTesting}><X size={17} /></button>
+            </div>
+            <form className="proxy-form" onSubmit={(event) => { event.preventDefault(); void saveProxy(); }}>
+              <label className="proxy-enabled-row">
+                <input type="checkbox" checked={proxyForm.enabled} onChange={(event) => setProxyForm((current) => ({ ...current, enabled: event.target.checked }))} />
+                <span><strong>Enable proxy for this profile</strong><small>When disabled, the browser connects directly.</small></span>
+              </label>
+              <div className="proxy-fields">
+                <label>Protocol
+                  <select value={proxyForm.protocol} onChange={(event) => setProxyForm((current) => ({ ...current, protocol: event.target.value as ProxyProtocol }))}>
+                    <option value="http">HTTP</option>
+                    <option value="https">HTTPS</option>
+                    <option value="socks5">SOCKS5</option>
+                  </select>
+                </label>
+                <label>Host / IP
+                  <input value={proxyForm.host} maxLength={255} placeholder="proxy.example.com" onChange={(event) => setProxyForm((current) => ({ ...current, host: event.target.value }))} />
+                </label>
+                <label>Port
+                  <input type="number" min="1" max="65535" value={proxyForm.port} onChange={(event) => setProxyForm((current) => ({ ...current, port: event.target.value }))} />
+                </label>
+                <label>Bypass list
+                  <input value={proxyForm.bypass} maxLength={1000} placeholder="localhost, 127.0.0.1" onChange={(event) => setProxyForm((current) => ({ ...current, bypass: event.target.value }))} />
+                </label>
+                <label>Username
+                  <input value={proxyForm.username} autoComplete="off" maxLength={512} placeholder={proxyForm.hasCredentials ? 'Saved securely · leave blank to keep' : 'Optional'} onChange={(event) => setProxyForm((current) => ({ ...current, username: event.target.value, clearCredentials: false }))} />
+                </label>
+                <label>Password
+                  <input type="password" value={proxyForm.password} autoComplete="new-password" maxLength={512} placeholder={proxyForm.hasCredentials ? 'Saved securely · leave blank to keep' : 'Optional'} onChange={(event) => setProxyForm((current) => ({ ...current, password: event.target.value, clearCredentials: false }))} />
+                </label>
+              </div>
+              {proxyForm.hasCredentials && <p className="proxy-secure-note"><ShieldCheck size={13} /> Saved credentials are encrypted with Windows secure storage. Leave both fields blank to keep them.</p>}
+              {proxyForm.hasCredentials && <label className="proxy-clear-row"><input type="checkbox" checked={proxyForm.clearCredentials} onChange={(event) => setProxyForm((current) => ({ ...current, clearCredentials: event.target.checked, username: '', password: '' }))} /> Remove saved credentials</label>}
+              {proxyError && <div className="profile-error">{proxyError}</div>}
+              {proxyTestResult && <div className={'proxy-test-result ' + (proxyTestResult.success ? 'success' : 'failure')}><Wifi size={14} /> {proxyTestResult.message}</div>}
+              <div className="proxy-modal-actions">
+                <button type="button" className="profile-use-button" onClick={() => void testProxy()} disabled={proxyTesting || proxyBusy}>{proxyTesting ? 'Testing...' : 'Test connection'}</button>
+                <button type="submit" className="run" disabled={proxyBusy || proxyTesting}>{proxyBusy ? 'Saving...' : 'Save proxy'}</button>
+              </div>
+            </form>
+            <div className="profile-modal-footer">Credentials are stored in an encrypted application file using the operating system secure-storage service. The renderer never receives saved passwords.</div>
+          </section>
+        </div>
+      )}
+      <footer><span>● Engine ready</span><span>{status}</span><span>BAS STUDIO · PHASE 2D</span></footer>
     </div>
   );
 }

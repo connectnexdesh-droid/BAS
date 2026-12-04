@@ -2,14 +2,15 @@ import { createId, getExecutionOrder, validateWorkflow } from '@bas/workflow-cor
 import type { ExecutionResult, ExecutionTarget, WorkflowDefinition } from '@bas/workflow-core';
 import { CloudRuntimeAdapter } from './cloud-runtime';
 import { LocalPlaywrightRuntime } from './local-runtime';
-import type { LogEmitter, RuntimeAdapter } from './types';
+import type { LogEmitter, ProxyLaunchOptions, RuntimeAdapter } from './types';
+export type { ProxyLaunchOptions } from './types';
 
 export class WorkflowRunner {
   private readonly adapters: Record<ExecutionTarget, RuntimeAdapter>;
 
-  constructor(screenshotDirectory: string, profileDirectory: string) {
+  constructor(screenshotDirectory: string, profileDirectory: string, proxy?: ProxyLaunchOptions) {
     this.adapters = {
-      local: new LocalPlaywrightRuntime(screenshotDirectory, profileDirectory),
+      local: new LocalPlaywrightRuntime(screenshotDirectory, profileDirectory, proxy),
       cloud: new CloudRuntimeAdapter()
     };
   }

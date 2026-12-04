@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import type { BrowserProfile, ExecutionResult, ExecutionTarget, RecordedAction, RecorderTab, RuntimeLog, WorkflowDefinition } from '@bas/workflow-core';
+import type { BrowserProfile, ExecutionResult, ExecutionTarget, ProxyProfileSettings, ProxySettingsInput, ProxyTestResult, RecordedAction, RecorderTab, RuntimeLog, WorkflowDefinition } from '@bas/workflow-core';
 
 const api = {
   workflows: {
@@ -9,7 +9,10 @@ const api = {
   profiles: {
     list: (): Promise<BrowserProfile[]> => ipcRenderer.invoke('profiles:list'),
     create: (name: string): Promise<BrowserProfile> => ipcRenderer.invoke('profiles:create', name),
-    delete: (profileId: string): Promise<BrowserProfile[]> => ipcRenderer.invoke('profiles:delete', profileId)
+    delete: (profileId: string): Promise<BrowserProfile[]> => ipcRenderer.invoke('profiles:delete', profileId),
+    getProxy: (profileId: string): Promise<ProxyProfileSettings> => ipcRenderer.invoke('profiles:proxy:get', profileId),
+    saveProxy: (profileId: string, settings: ProxySettingsInput): Promise<ProxyProfileSettings> => ipcRenderer.invoke('profiles:proxy:save', profileId, settings),
+    testProxy: (profileId: string, settings: ProxySettingsInput): Promise<ProxyTestResult> => ipcRenderer.invoke('profiles:proxy:test', profileId, settings)
   },
   recorder: {
     start: (profileId: string): Promise<{ profileId: string }> => ipcRenderer.invoke('recorder:start', profileId),

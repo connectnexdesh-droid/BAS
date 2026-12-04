@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createId } from '@bas/workflow-core';
 import type { RuntimeLog, WorkflowNodeDefinition } from '@bas/workflow-core';
-import type { LogEmitter, RuntimeAdapter } from './types';
+import type { LogEmitter, ProxyLaunchOptions, RuntimeAdapter } from './types';
 
 function emitLog(emit: LogEmitter, level: RuntimeLog['level'], message: string, nodeId?: string): void {
   emit({ id: createId('log'), timestamp: new Date().toISOString(), level, message, nodeId });
@@ -20,7 +20,8 @@ function number(node: WorkflowNodeDefinition, key: string, fallback: number): nu
 export class LocalPlaywrightRuntime implements RuntimeAdapter {
   constructor(
     private readonly screenshotDirectory: string,
-    private readonly profileDirectory: string
+    private readonly profileDirectory: string,
+    private readonly proxy?: ProxyLaunchOptions
   ) {}
 
   async run(nodes: WorkflowNodeDefinition[], emit: LogEmitter): Promise<{ executedNodes: number; screenshotPaths: string[] }> {
@@ -34,7 +35,8 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
       emitLog(emit, 'info', 'Launching local Chromium with a persistent browser profile.');
       context = await chromium.launchPersistentContext(this.profileDirectory, {
         headless: false,
-        acceptDownloads: true
+        acceptDownloads: true,
+        ...(this.proxy ? { proxy: this.proxy } : {})
       });
       const initialPages = context.pages();
       if (initialPages.length === 0) initialPages.push(await context.newPage());

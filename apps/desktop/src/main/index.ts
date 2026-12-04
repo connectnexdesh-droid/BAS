@@ -6,7 +6,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deserializeWorkflow, validateWorkflow } from '@bas/workflow-core';
 import type { BrowserProfile, ExecutionTarget, RecordedAction, RecorderTab, WorkflowDefinition } from '@bas/workflow-core';
-import { WorkflowRunner } from '@bas/browser-engine';
+import { WorkflowRunner, type ProxyLaunchOptions } from '@bas/browser-engine';
+import type { ProxyProfileSettings, ProxyProtocol, ProxySettingsInput, ProxyTestResult } from '@bas/workflow-core';
+import { readProxyStore, writeProxyStore, removeProfileProxySettings, type StoredProxySettings } from './proxy-store';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 let mainWindow: BrowserWindow | null = null;
@@ -119,6 +121,153 @@ function getProfileDirectory(profileId: string): string {
 function getProfileIndexPath(): string {
   return path.join(getProfileRoot(), 'profiles.json');
 }
+
+function getProxyStorePath(): string {
+  return app.getPath('userData');
+}
+function isProxyProtocol(value: unknown): value is ProxyProtocol {
+  return value === 'http' || value === 'https' || value === 'socks5';
+}
+function validateProxyInput(input: unknown): ProxySettingsInput {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Proxy settings must be an object.');
+  const value = input as Record<string, unknown>;
+  if (typeof value.enabled !== 'boolean') throw new Error('Choose whether the proxy is enabled.');
+  if (!isProxyProtocol(value.protocol)) throw new Error('Choose HTTP, HTTPS or SOCKS5.');
+  const host = typeof value.host === 'string' ? value.host.trim() : '';
+  if (host.length > 255 || /[\\s\\/@?#\\\\\\u0000-\\u001f]/.test(host)) {
+    throw new Error('Enter a valid proxy host without a URL scheme or path.');
+  }
+  const port = typeof value.port === 'number' ? value.port : Number(value.port);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Proxy port must be a whole number between 1 and 65535.');
+  if (value.enabled && !host) throw new Error('Enter a proxy host before enabling the proxy.');
+  if (host) {
+    const urlHost = host.includes(':') && !(host.startsWith('[') && host.endsWith(']')) ? '[' + host + ']' : host;
+    try {
+      const parsed = new URL(value.protocol + '://' + urlHost + ':' + port);
+      if (!parsed.hostname || parsed.username || parsed.password || parsed.pathname !== '/') throw new Error();
+    } catch {
+      throw new Error('Enter a valid proxy host and port.');
+    }
+  }
+  const bypass = typeof value.bypass === 'string' ? value.bypass.trim() : '';
+  if (bypass.length > 1000 || /[\\u0000-\\u001f]/.test(bypass)) throw new Error('Proxy bypass rules are too long or contain invalid characters.');
+  const username = typeof value.username === 'string' ? value.username.trim() : '';
+  const password = typeof value.password === 'string' ? value.password : '';
+  if (username.length > 512 || password.length > 512 || /[\\u0000-\\u001f]/.test(username + password)) {
+    throw new Error('Proxy credentials must be 512 characters or fewer and cannot contain control characters.');
+  }
+  if (Boolean(username) !== Boolean(password)) throw new Error('Enter both a proxy username and password, or leave both blank.');
+  if (value.clearCredentials !== undefined && typeof value.clearCredentials !== 'boolean') {
+    throw new Error('Invalid clear-credentials setting.');
+  }
+  return {
+    enabled: value.enabled,
+    protocol: value.protocol,
+    host,
+    port,
+    bypass,
+    username,
+    password,
+    clearCredentials: value.clearCredentials === true
+  };
+}
+function proxyServer(settings: Pick<StoredProxySettings, 'protocol' | 'host' | 'port'>): string {
+  if (!settings.host) throw new Error('This profile does not have a proxy host configured.');
+  const host = settings.host.includes(':') && !(settings.host.startsWith('[') && settings.host.endsWith(']'))
+    ? '[' + settings.host + ']' : settings.host;
+  return settings.protocol + '://' + host + ':' + settings.port;
+}
+function proxySummary(settings?: StoredProxySettings): ProxyProfileSettings {
+  return {
+    enabled: settings?.enabled ?? false,
+    protocol: settings?.protocol ?? 'http',
+    host: settings?.host ?? '',
+    port: settings?.port ?? 8080,
+    bypass: settings?.bypass ?? '',
+    hasCredentials: Boolean(settings?.username && settings?.password)
+  };
+}
+async function requireProxyProfile(profileId: unknown): Promise<string> {
+  if (typeof profileId !== 'string' || !isValidProfileId(profileId)) throw new Error('Invalid browser profile ID.');
+  const profiles = await readProfileRegistry();
+  if (!profiles.some((profile) => profile.id === profileId)) throw new Error('Browser profile not found.');
+  return profileId;
+}
+async function getStoredProxySettings(profileId: string): Promise<StoredProxySettings | undefined> {
+  const store = await readProxyStore(getProxyStorePath());
+  return store[profileId];
+}
+async function getProfileProxyLaunchOptions(profileId: string): Promise<ProxyLaunchOptions | undefined> {
+  const settings = await getStoredProxySettings(profileId);
+  if (!settings?.enabled) return undefined;
+  return {
+    server: proxyServer(settings),
+    ...(settings.bypass ? { bypass: settings.bypass } : {}),
+    ...(settings.username && settings.password ? { username: settings.username, password: settings.password } : {})
+  };
+}
+async function getProxyProfileSettings(profileIdInput: unknown): Promise<ProxyProfileSettings> {
+  const profileId = await requireProxyProfile(profileIdInput);
+  return proxySummary(await getStoredProxySettings(profileId));
+}
+async function saveProxyProfileSettings(profileIdInput: unknown, input: unknown): Promise<ProxyProfileSettings> {
+  const profileId = await requireProxyProfile(profileIdInput);
+  if (activeProfileRuns.has(profileId)) throw new Error('Stop this profile’s recorder or workflow before changing its proxy settings.');
+  const incoming = validateProxyInput(input);
+  const store = await readProxyStore(getProxyStorePath());
+  const previous = store[profileId];
+  const username = incoming.clearCredentials ? '' : incoming.username || incoming.password
+    ? incoming.username ?? '' : previous?.username ?? '';
+  const password = incoming.clearCredentials ? '' : incoming.username || incoming.password
+    ? incoming.password ?? '' : previous?.password ?? '';
+  const saved: StoredProxySettings = {
+    enabled: incoming.enabled,
+    protocol: incoming.protocol,
+    host: incoming.host,
+    port: incoming.port,
+    bypass: incoming.bypass ?? '',
+    username,
+    password
+  };
+  store[profileId] = saved;
+  await writeProxyStore(getProxyStorePath(), store);
+  return proxySummary(saved);
+}
+async function testProxyProfileSettings(profileIdInput: unknown, input: unknown): Promise<ProxyTestResult> {
+  const profileId = await requireProxyProfile(profileIdInput);
+  const incoming = validateProxyInput({ ...(input as Record<string, unknown>), enabled: true });
+  const previous = await getStoredProxySettings(profileId);
+  const username = incoming.clearCredentials ? '' : incoming.username || incoming.password
+    ? incoming.username ?? '' : previous?.username ?? '';
+  const password = incoming.clearCredentials ? '' : incoming.username || incoming.password
+    ? incoming.password ?? '' : previous?.password ?? '';
+  const settings: StoredProxySettings = {
+    enabled: true,
+    protocol: incoming.protocol,
+    host: incoming.host,
+    port: incoming.port,
+    bypass: incoming.bypass ?? '',
+    username,
+    password
+  };
+  const proxy: ProxyLaunchOptions = {
+    server: proxyServer(settings),
+    ...(settings.bypass ? { bypass: settings.bypass } : {}),
+    ...(settings.username && settings.password ? { username: settings.username, password: settings.password } : {})
+  };
+  let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+  try {
+    browser = await chromium.launch({ headless: true, proxy });
+    const page = await browser.newPage();
+    const response = await page.goto('https://example.com', { waitUntil: 'domcontentloaded', timeout: 20000 });
+    if (!response) return { success: false, message: 'The proxy did not return a response from the test website.' };
+    return { success: true, statusCode: response.status(), message: 'Proxy connection succeeded (HTTP ' + response.status() + ').' };
+  } catch {
+    return { success: false, message: 'Proxy connection failed. Check the host, port, protocol, credentials and network access.' };
+  } finally {
+    if (browser) await browser.close().catch(() => undefined);
+  }
+}
 function isValidProfileId(value: string): boolean {
   return value === 'default' || /^profile-[0-9a-f-]{36}$/.test(value);
 }
@@ -217,6 +366,7 @@ async function deleteBrowserProfile(input: unknown): Promise<BrowserProfile[]> {
     const updated = profiles.filter((profile) => profile.id !== profileId);
     await writeProfileRegistry(updated);
     await fs.rm(getProfileDirectory(profileId), { recursive: true, force: true });
+    await removeProfileProxySettings(getProxyStorePath(), profileId);
     return updated;
   });
 }
@@ -412,6 +562,9 @@ function registerIpc(): void {
   ipcMain.handle('profiles:list', async () => listBrowserProfiles());
   ipcMain.handle('profiles:create', async (_event, name: unknown) => createBrowserProfile(name));
   ipcMain.handle('profiles:delete', async (_event, profileId: unknown) => deleteBrowserProfile(profileId));
+  ipcMain.handle('profiles:proxy:get', async (_event, profileId: unknown) => getProxyProfileSettings(profileId));
+  ipcMain.handle('profiles:proxy:save', async (_event, profileId: unknown, settings: unknown) => saveProxyProfileSettings(profileId, settings));
+  ipcMain.handle('profiles:proxy:test', async (_event, profileId: unknown, settings: unknown) => testProxyProfileSettings(profileId, settings));
 
   ipcMain.handle('recorder:start', async (event, profileId: unknown) => {
     if (activeRecorder) throw new Error('Stop the current browser recording before starting another.');
@@ -419,9 +572,11 @@ function registerIpc(): void {
     const profileDirectory = await reserveProfileForRun(requestedProfileId);
     let context: BrowserContext | undefined;
     try {
+      const proxy = await getProfileProxyLaunchOptions(requestedProfileId);
       context = await chromium.launchPersistentContext(profileDirectory, {
         headless: false,
-        acceptDownloads: true
+        acceptDownloads: true,
+        ...(proxy ? { proxy } : {})
       });
       const session: RecorderSession = {
         profileId: requestedProfileId,
@@ -625,7 +780,8 @@ function registerIpc(): void {
     }
 
     try {
-      const runner = new WorkflowRunner(path.join(app.getPath('pictures'), 'BAS Studio'), profileDirectory);
+      const proxy = selectedProfileId ? await getProfileProxyLaunchOptions(selectedProfileId) : undefined;
+      const runner = new WorkflowRunner(path.join(app.getPath('pictures'), 'BAS Studio'), profileDirectory, proxy);
       return await runner.run(workflow, target, (entry) => {
         if (!event.sender.isDestroyed()) event.sender.send('automation:log', entry);
       });

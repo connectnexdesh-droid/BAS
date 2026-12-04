@@ -41,6 +41,15 @@ A workflow stores metadata, action nodes, positions, configuration, and directed
 - Closing the final remaining tab is rejected so the active browser context remains usable.
 - Tab IDs are ephemeral to a recording session; workflow definitions use stable tab names instead.
 
+## Per-profile proxy management (Phase 2D)
+- Proxy configuration is scoped to a validated BAS browser profile ID.
+- HTTP, HTTPS and SOCKS5 proxy endpoints are validated in the Electron main process; renderer input is never used as a filesystem path or passed directly to Playwright.
+- Proxy settings and credentials are serialized together, encrypted through Electron safeStorage, and written atomically to a separate application user-data file. On Windows, Electron uses the Windows DPAPI-backed secure storage provider.
+- The renderer receives only non-secret settings and a hasCredentials flag. Saved usernames and passwords are never returned to the renderer; blank credential fields preserve existing values, and an explicit clear action removes them.
+- Proxy settings are injected into Playwright persistent-context launch options for both the visible recorder and local workflow execution. Disabled profiles use a direct connection.
+- The connection test uses a temporary headless Chromium process and a public HTTPS test page; it does not open or mutate the profile's persistent browser data.
+- Deleting a profile also removes its proxy assignment. Proxy settings cannot be edited while that profile is reserved by a recorder or workflow.
+
 ## Workflow execution semantics
 The current engine supports a single sequential path from Start. It rejects branching, merges, disconnected nodes and cycles. This is deliberate: topological sorting alone can produce misleading execution order for a branched graph when conditions and branch semantics do not yet exist.
 
@@ -51,7 +60,7 @@ The runner accepts local or cloud. Local is implemented. Cloud deliberately retu
 - Phase 1: desktop shell, visual canvas, workflow JSON, local Playwright actions, execution logs.
 - Phase 2A: persistent profiles, profile management, safe sequential workflow validation.
 - Phase 2B: browser recorder and selector picker implemented.
-- Phase 2C: multi-tab recorder controls and named-tab workflow actions implemented. Next: proxy/session management, retries and cancellation.
+- Phase 2C: multi-tab recorder controls and named-tab workflow actions implemented.\n- Phase 2D: per-profile HTTP/HTTPS/SOCKS5 proxy configuration, connection testing and encrypted credential storage implemented. Next: proxy rotation policies, retries and cancellation.
 - Phase 3: conditions, loops, variables, data tables, reusable subflows, permissioned JavaScript sandbox.
 - Phase 4: API, PostgreSQL, authentication, Redis/BullMQ, cloud workers, concurrency and usage metering.
 - Phase 5: credential vault, signed installer, auto-update, billing, licensing, observability, audit events and security review.

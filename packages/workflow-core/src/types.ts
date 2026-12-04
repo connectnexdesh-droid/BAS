@@ -8,6 +8,34 @@ export interface RecorderTab {
   active: boolean;
 }
 
+export type ProxyProtocol = 'http' | 'https' | 'socks5';
+
+export interface ProxyProfileSettings {
+  enabled: boolean;
+  protocol: ProxyProtocol;
+  host: string;
+  port: number;
+  bypass: string;
+  hasCredentials: boolean;
+}
+
+export interface ProxySettingsInput {
+  enabled: boolean;
+  protocol: ProxyProtocol;
+  host: string;
+  port: number;
+  bypass?: string;
+  username?: string;
+  password?: string;
+  clearCredentials?: boolean;
+}
+
+export interface ProxyTestResult {
+  success: boolean;
+  message: string;
+  statusCode?: number;
+}
+
 export interface RecordedAction {
   action: RecordedActionType;
   label: string;

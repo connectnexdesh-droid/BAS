@@ -416,11 +416,18 @@ async function saveProxyPool(input: unknown): Promise<ProxyPoolSummary> {
     const proxies: StoredPoolProxy[] = incoming.proxies.map((item) => {
       const previous = item.id ? existing?.proxies.find((proxy) => proxy.id === item.id) : undefined;
       if (item.id && !previous) throw new Error('A proxy being edited no longer exists. Refresh the pool and try again.');
-      const sameEndpoint = previous && previous.protocol === item.protocol && previous.host === item.host && previous.port === item.port;
       const username = item.clearCredentials ? '' : item.username || item.password
         ? item.username ?? '' : previous?.username ?? '';
       const password = item.clearCredentials ? '' : item.username || item.password
         ? item.password ?? '' : previous?.password ?? '';
+      const sameEndpoint = previous
+        && previous.enabled === item.enabled
+        && previous.protocol === item.protocol
+        && previous.host === item.host
+        && previous.port === item.port
+        && previous.bypass === (item.bypass ?? '')
+        && previous.username === username
+        && previous.password === password;
       return {
         id: item.id ?? randomUUID(),
         name: item.name,
@@ -592,7 +599,14 @@ async function checkProxyPoolHealth(poolIdInput: unknown): Promise<ProxyPoolSumm
       for (const proxy of currentPool.proxies) {
         const result = results.get(proxy.id);
         const original = pool.proxies.find((item) => item.id === proxy.id);
-        if (!result || !original || original.protocol !== proxy.protocol || original.host !== proxy.host || original.port !== proxy.port) continue;
+        if (!result || !original
+          || original.protocol !== proxy.protocol
+          || original.host !== proxy.host
+          || original.port !== proxy.port
+          || original.bypass !== proxy.bypass
+          || original.username !== proxy.username
+          || original.password !== proxy.password
+          || original.enabled !== proxy.enabled) continue;
         proxy.healthStatus = result.success ? 'healthy' : 'failed';
         proxy.lastCheckedAt = now;
         proxy.latencyMs = result.latencyMs ?? 0;

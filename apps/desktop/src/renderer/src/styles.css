@@ -251,3 +251,5 @@ footer span:first-child { color: #66cba6; }
   .pool-form-grid .pool-bypass-field { grid-column:auto; }
   .pool-proxy-row { flex-wrap:wrap; }
 }
+
+.pool-toolbar-button { width:32px; justify-content:center; padding:0 !important; }

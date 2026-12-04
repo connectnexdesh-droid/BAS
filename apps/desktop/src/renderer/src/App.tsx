@@ -718,7 +718,7 @@ export default function App() {
               {profiles.map((profile) => <option value={profile.id} key={profile.id}>{profile.name}</option>)}
             </select>
             <button className="secondary profile-manage-button" disabled={recording || running} onClick={() => { setProfileError(''); setProfileManagerOpen(true); }}><Users size={14} /> Profiles</button>
-            <button className="secondary profile-manage-button" disabled={recording || running} onClick={() => void openProxyPools()}><Network size={14} /> Proxy Pools</button>
+            <button className="secondary profile-manage-button pool-toolbar-button" title="Proxy Pools" aria-label="Open proxy pools" disabled={recording || running} onClick={() => void openProxyPools()}><Network size={14} /></button>
           </div>
           <select value={target} onChange={(event) => setTarget(event.target.value as ExecutionTarget)}>
             <option value="local">Local runtime</option>

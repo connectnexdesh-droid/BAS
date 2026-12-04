@@ -115,7 +115,9 @@ The current runner supports only a single sequential path and a small action set
 - [x] Disable/enable individual actions; disabled actions are logged and skipped by the runtime.
 - [x] Copy/paste individual actions inside the Scenario Editor.
 - [x] Keyboard shortcuts: Ctrl+C, Ctrl+V, Ctrl+D, Delete/Backspace and Alt+Arrow Up/Down.
-- [ ] Multi-select and copy/paste multiple actions as a block.
+- [x] Multi-select actions with Shift+click ranges and Ctrl+click toggles.
+- [x] Copy/paste, duplicate, delete and reorder selected action blocks.
+- [ ] Add collapsible action groups and group-level execution controls.
 - [x] Run the workflow from any selected action, skipping earlier actions while retaining the full workflow definition.
 - [x] Run only the selected action without changing the saved scenario.
 - [ ] Restart execution state from a selected action and preserve step history.

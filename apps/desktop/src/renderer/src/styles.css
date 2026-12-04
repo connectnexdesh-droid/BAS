@@ -177,3 +177,13 @@ footer span:first-child { color: #66cba6; }
 @media (max-width: 1150px) {
   .scenario-search { max-width:none; flex-basis:100%; }
 }
+
+/* Phase 2G: multi-select scenario blocks */
+.scenario-tools { flex-wrap:wrap; }
+.scenario-tools button { white-space:nowrap; }
+.scenario-row.selected { border-color:#6d9cff; background:#172a45; box-shadow:0 0 0 2px #6d9cff20; }
+.scenario-row-main[aria-pressed="true"] { color:#f1f6ff; }
+@media (max-width: 1150px) {
+  .scenario-tools { align-items:stretch; }
+  .scenario-tools button { flex:1 1 auto; justify-content:center; }
+}

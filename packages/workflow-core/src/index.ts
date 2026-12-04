@@ -5,6 +5,7 @@ export const ACTION_TIMEOUT_DEFAULT_MS = 30_000;
 export const ACTION_TIMEOUT_MIN_MS = 100;
 export const ACTION_TIMEOUT_MAX_MS = 120_000;
 export const ACTION_RETRY_MAX = 3;
+export const WORKFLOW_TIMEOUT_MAX_MS = 86_400_000;
 export const TIMED_ACTIONS: readonly ActionType[] = [
   'openUrl', 'click', 'typeText', 'selectOption', 'newTab', 'screenshot'
 ];
@@ -40,6 +41,7 @@ export function createDefaultWorkflow(): WorkflowDefinition {
   return {
     id: createId('workflow'), name: 'My First Workflow', schemaVersion: 1,
     createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    execution: { timeoutMs: 0, failureMode: 'stop' },
     nodes: [start, log],
     edges: [{ id: createId('edge'), source: start.id, target: log.id }]
   };
@@ -52,6 +54,21 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
   if (typeof workflow.name !== 'string' || !workflow.name.trim()) throw new Error('Workflow name is required.');
   if (!Array.isArray(workflow.nodes) || workflow.nodes.length === 0) throw new Error('Workflow needs at least one node.');
   if (!Array.isArray(workflow.edges)) throw new Error('Workflow edges must be an array.');
+
+  if (workflow.execution !== undefined) {
+    if (!workflow.execution || typeof workflow.execution !== 'object' || Array.isArray(workflow.execution)) {
+      throw new Error('Workflow execution settings must be an object.');
+    }
+    const timeoutMs = workflow.execution.timeoutMs;
+    if (timeoutMs !== undefined && (typeof timeoutMs !== 'number' || !Number.isInteger(timeoutMs)
+      || timeoutMs < 0 || timeoutMs > WORKFLOW_TIMEOUT_MAX_MS)) {
+      throw new Error('Workflow timeout must be 0 (disabled) or an integer between 1 and ' + WORKFLOW_TIMEOUT_MAX_MS + ' ms.');
+    }
+    const failureMode = workflow.execution.failureMode;
+    if (failureMode !== undefined && failureMode !== 'stop' && failureMode !== 'continue') {
+      throw new Error('Workflow failure mode must be stop or continue.');
+    }
+  }
 
   const ids = new Set<string>();
   let starts = 0;
@@ -75,6 +92,11 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
         throw new Error('Config value "' + key + '" must be a finite number.');
       }
     }
+    const onError = node.data.config.onError;
+    if (onError !== undefined && onError !== 'stop' && onError !== 'continue') {
+      throw new Error('Node failure mode must be stop or continue on node ' + node.id + '.');
+    }
+
     const timeoutMs = node.data.config.timeoutMs;
     if (timeoutMs !== undefined) {
       if (!TIMED_ACTIONS.includes(node.action)) {

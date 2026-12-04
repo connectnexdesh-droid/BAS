@@ -3,9 +3,9 @@ import type { ExecutionResult, ExecutionTarget, WorkflowDefinition } from '@bas/
 import { CloudRuntimeAdapter } from './cloud-runtime';
 import { LocalPlaywrightRuntime } from './local-runtime';
 import type { LogEmitter, ProxyLaunchOptions, RuntimeAdapter } from './types';
-import { ExecutionCancelledError, ExecutionControl } from './execution-control';
+import { ExecutionCancelledError, ExecutionControl, ExecutionTimeoutError } from './execution-control';
 export type { ProxyLaunchOptions } from './types';
-export { ExecutionCancelledError, ExecutionControl } from './execution-control';
+export { ExecutionCancelledError, ExecutionControl, ExecutionTimeoutError } from './execution-control';
 
 export class WorkflowRunner {
   private readonly adapters: Record<ExecutionTarget, RuntimeAdapter>;
@@ -28,26 +28,34 @@ export class WorkflowRunner {
     try {
       validateWorkflow(workflow);
       const orderedNodes = getExecutionOrder(workflow);
-      control.start();
-      const result = await this.adapters[target].run(orderedNodes, emit, control);
+      control.start(workflow.execution?.timeoutMs ?? 0);
+      const result = await this.adapters[target].run(orderedNodes, emit, control, workflow.execution ?? {});
       await control.checkpoint();
       control.complete();
       return {
         runId, status: 'completed', startedAt, finishedAt: new Date().toISOString(),
-        executedNodes: result.executedNodes, screenshotPaths: result.screenshotPaths
+        executedNodes: result.executedNodes, failedNodes: result.failedNodes, screenshotPaths: result.screenshotPaths
       };
     } catch (error) {
+      if (control.isTimedOut || error instanceof ExecutionTimeoutError) {
+        control.fail();
+        return {
+          runId, status: 'timed_out', startedAt, finishedAt: new Date().toISOString(),
+          executedNodes: control.executedNodes, failedNodes: control.failedNodes, screenshotPaths: [],
+          error: 'Workflow timed out after ' + control.workflowTimeoutMs + ' ms.'
+        };
+      }
       if (error instanceof ExecutionCancelledError || control.state === 'stopping') {
         control.cancel();
         return {
           runId, status: 'cancelled', startedAt, finishedAt: new Date().toISOString(),
-          executedNodes: control.executedNodes, screenshotPaths: []
+          executedNodes: control.executedNodes, failedNodes: control.failedNodes, screenshotPaths: []
         };
       }
       control.fail();
       return {
         runId, status: 'failed', startedAt, finishedAt: new Date().toISOString(),
-        executedNodes: control.executedNodes, screenshotPaths: [],
+        executedNodes: control.executedNodes, failedNodes: control.failedNodes, screenshotPaths: [],
         error: error instanceof Error ? error.message : String(error)
       };
     }

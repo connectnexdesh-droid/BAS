@@ -1,6 +1,13 @@
 import { createId } from '@bas/workflow-core';
 import type { ExecutionState } from '@bas/workflow-core';
 
+export class ExecutionTimeoutError extends Error {
+  constructor(timeoutMs: number) {
+    super('Workflow timed out after ' + timeoutMs + ' ms.');
+    this.name = 'ExecutionTimeoutError';
+  }
+}
+
 export class ExecutionCancelledError extends Error {
   constructor() {
     super('Execution was stopped by the user.');
@@ -18,7 +25,12 @@ export class ExecutionControl {
   private pausedGate: Promise<void> | null = null;
   private releasePause: (() => void) | null = null;
   private completedSteps = 0;
+  private failedSteps = 0;
   private pauseAfterNextStep = false;
+  private timeoutMs = 0;
+  private timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+  private timedOut = false;
+  private readonly timeoutListeners = new Set<() => void>();
   private readonly listeners = new Set<StateListener>();
 
   get state(): ExecutionState {
@@ -29,16 +41,63 @@ export class ExecutionControl {
     return this.completedSteps;
   }
 
+  get failedNodes(): number {
+    return this.failedSteps;
+  }
+
+  get isTimedOut(): boolean {
+    return this.timedOut;
+  }
+
+  get isStopRequested(): boolean {
+    return this.stopRequested;
+  }
+
+  get workflowTimeoutMs(): number {
+    return this.timeoutMs;
+  }
+
+  onTimeout(listener: () => void): () => void {
+    this.timeoutListeners.add(listener);
+    if (this.timedOut) listener();
+    return () => { this.timeoutListeners.delete(listener); };
+  }
+
   onState(listener: StateListener): () => void {
     this.listeners.add(listener);
     return () => { this.listeners.delete(listener); };
   }
 
-  start(): void {
+  start(timeoutMs = 0): void {
     if (this.stopRequested || this.currentState !== 'idle') {
       throw new ExecutionCancelledError();
     }
+    this.timeoutMs = timeoutMs;
     this.transition('running');
+    if (timeoutMs > 0) this.timeoutHandle = setTimeout(() => this.expire(), timeoutMs);
+  }
+
+  private expire(): void {
+    if (this.isTerminal() || this.currentState === 'stopping') return;
+    this.timedOut = true;
+    this.stopRequested = true;
+    this.pauseAfterNextStep = false;
+    this.clearTimeoutHandle();
+    this.transition('timed_out');
+    const release = this.releasePause;
+    this.pausedGate = null;
+    this.releasePause = null;
+    release?.();
+    for (const listener of this.timeoutListeners) {
+      try { listener(); } catch { /* Timeout cleanup must not be blocked by a listener. */ }
+    }
+  }
+
+  private clearTimeoutHandle(): void {
+    if (this.timeoutHandle !== null) {
+      clearTimeout(this.timeoutHandle);
+      this.timeoutHandle = null;
+    }
   }
 
   pause(): void {
@@ -86,6 +145,10 @@ export class ExecutionControl {
     release?.();
   }
 
+  markNodeFailed(): void {
+    this.failedSteps += 1;
+  }
+
   markStepCompleted(): void {
     this.completedSteps += 1;
     if (this.pauseAfterNextStep && this.currentState === 'running') {
@@ -95,9 +158,11 @@ export class ExecutionControl {
   }
 
   async checkpoint(): Promise<void> {
+    if (this.timedOut) throw new ExecutionTimeoutError(this.timeoutMs);
     if (this.stopRequested) throw new ExecutionCancelledError();
     const gate = this.pausedGate;
     if (gate) await gate;
+    if (this.timedOut) throw new ExecutionTimeoutError(this.timeoutMs);
     if (this.stopRequested) throw new ExecutionCancelledError();
   }
 
@@ -113,22 +178,29 @@ export class ExecutionControl {
   }
 
   complete(): void {
+    if (this.timedOut) throw new ExecutionTimeoutError(this.timeoutMs);
     if (this.stopRequested) throw new ExecutionCancelledError();
+    this.clearTimeoutHandle();
     this.transition('completed');
   }
 
   cancel(): void {
+    if (this.timedOut) return;
+    this.clearTimeoutHandle();
     this.transition('cancelled');
   }
 
   fail(): void {
+    if (this.timedOut) return;
+    this.clearTimeoutHandle();
     this.transition(this.stopRequested ? 'cancelled' : 'failed');
   }
 
   private isTerminal(): boolean {
     return this.currentState === 'completed'
       || this.currentState === 'failed'
-      || this.currentState === 'cancelled';
+      || this.currentState === 'cancelled'
+      || this.currentState === 'timed_out';
   }
 
   private transition(state: ExecutionState): void {

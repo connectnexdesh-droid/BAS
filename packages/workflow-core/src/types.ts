@@ -17,7 +17,7 @@ export interface RecordedAction {
 }
 export type ExecutionTarget = 'local' | 'cloud';
 export type LogLevel = 'info' | 'success' | 'warning' | 'error';
-export type ExecutionState = 'idle' | 'running' | 'paused' | 'stopping' | 'completed' | 'failed' | 'cancelled';
+export type ExecutionState = 'idle' | 'running' | 'paused' | 'stopping' | 'completed' | 'failed' | 'cancelled' | 'timed_out';
 
 export interface ExecutionStateEvent {
   runId: string;
@@ -34,12 +34,20 @@ export interface WorkflowNodeDefinition {
 
 export interface WorkflowEdgeDefinition { id: string; source: string; target: string; }
 
+export interface WorkflowExecutionSettings {
+  /** Total wall-clock run deadline in milliseconds; 0 disables the deadline. */
+  timeoutMs?: number;
+  /** Default behaviour after an action fails and all safe retries are exhausted. */
+  failureMode?: 'stop' | 'continue';
+}
+
 export interface WorkflowDefinition {
   id: string;
   name: string;
   schemaVersion: 1;
   createdAt: string;
   updatedAt: string;
+  execution?: WorkflowExecutionSettings;
   nodes: WorkflowNodeDefinition[];
   edges: WorkflowEdgeDefinition[];
 }
@@ -54,10 +62,11 @@ export interface RuntimeLog {
 
 export interface ExecutionResult {
   runId: string;
-  status: 'completed' | 'failed' | 'cancelled';
+  status: 'completed' | 'failed' | 'cancelled' | 'timed_out';
   startedAt: string;
   finishedAt: string;
   executedNodes: number;
+  failedNodes: number;
   screenshotPaths: string[];
   error?: string;
 }

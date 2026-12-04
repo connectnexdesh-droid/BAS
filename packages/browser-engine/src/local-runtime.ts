@@ -4,9 +4,9 @@ import path from 'node:path';
 import {
   ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, RETRYABLE_ACTIONS, TIMED_ACTIONS, createId
 } from '@bas/workflow-core';
-import type { RuntimeLog, WorkflowNodeDefinition } from '@bas/workflow-core';
+import type { RuntimeLog, WorkflowExecutionSettings, WorkflowNodeDefinition } from '@bas/workflow-core';
 import type { LogEmitter, ProxyLaunchOptions, RuntimeAdapter } from './types';
-import { ExecutionCancelledError } from './execution-control';
+import { ExecutionCancelledError, ExecutionTimeoutError } from './execution-control';
 import type { ExecutionControl } from './execution-control';
 
 function emitLog(emit: LogEmitter, level: RuntimeLog['level'], message: string, nodeId?: string): void {
@@ -33,12 +33,21 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
     private readonly proxy?: ProxyLaunchOptions
   ) {}
 
-  async run(nodes: WorkflowNodeDefinition[], emit: LogEmitter, control: ExecutionControl): Promise<{ executedNodes: number; screenshotPaths: string[] }> {
+  async run(
+    nodes: WorkflowNodeDefinition[],
+    emit: LogEmitter,
+    control: ExecutionControl,
+    settings: WorkflowExecutionSettings = {}
+  ): Promise<{ executedNodes: number; failedNodes: number; screenshotPaths: string[] }> {
     let browser: Browser | undefined;
     let context: BrowserContext | undefined;
     let page: Page | undefined;
     const screenshotPaths: string[] = [];
     let executedNodes = 0;
+    let failedNodes = 0;
+    const unsubscribeTimeout = control.onTimeout(() => {
+      if (context) void context.close().catch(() => undefined);
+    });
 
     try {
       emitLog(emit, 'info', 'Launching an isolated local Chromium execution session.');
@@ -46,7 +55,9 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
         headless: false,
         ...(this.proxy ? { proxy: this.proxy } : {})
       });
+      await control.checkpoint();
       context = await browser.newContext({ acceptDownloads: true });
+      await control.checkpoint();
       const initialPages = context.pages();
       if (initialPages.length === 0) initialPages.push(await context.newPage());
       page = initialPages[0];
@@ -197,18 +208,41 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
         }
             break;
           } catch (error) {
-            if (error instanceof ExecutionCancelledError) throw error;
-            if (attempt >= retryCount || !isTransientError(error)) throw error;
+            if (control.isTimedOut) {
+              failedNodes += 1;
+              control.markNodeFailed();
+              throw new ExecutionTimeoutError(control.workflowTimeoutMs);
+            }
+            if (error instanceof ExecutionCancelledError || control.isStopRequested) throw error;
+            if (attempt < retryCount && isTransientError(error)) {
+              attempt += 1;
+              const retryDelayMs = Math.min(500 * (2 ** (attempt - 1)), 5_000);
+              emitLog(
+                emit,
+                'warning',
+                'Transient timeout/network failure. Retry ' + attempt + '/' + retryCount + ' in ' + retryDelayMs + ' ms.',
+                node.id
+              );
+              await control.delay(retryDelayMs);
+              continue;
+            }
 
-            attempt += 1;
-            const retryDelayMs = Math.min(500 * (2 ** (attempt - 1)), 5_000);
-            emitLog(
-              emit,
-              'warning',
-              'Transient timeout/network failure. Retry ' + attempt + '/' + retryCount + ' in ' + retryDelayMs + ' ms.',
-              node.id
-            );
-            await control.delay(retryDelayMs);
+            failedNodes += 1;
+            control.markNodeFailed();
+            const nodePolicy = node.data.config.onError;
+            const failureMode = nodePolicy === 'stop' || nodePolicy === 'continue'
+              ? nodePolicy
+              : settings.failureMode ?? 'stop';
+            if (failureMode === 'continue') {
+              emitLog(
+                emit,
+                'warning',
+                'Action failed: ' + (error instanceof Error ? error.message : String(error)) + '. Continuing to the next action.',
+                node.id
+              );
+              break;
+            }
+            throw error;
           }
         }
         executedNodes += 1;
@@ -216,7 +250,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
         await control.checkpoint();
       }
       emitLog(emit, 'success', 'Workflow completed. ' + executedNodes + ' node(s) executed.');
-      return { executedNodes, screenshotPaths };
+      return { executedNodes, failedNodes, screenshotPaths };
     } catch (error) {
       if (error instanceof ExecutionCancelledError) {
         emitLog(emit, 'info', 'Stop requested. The current browser session is closing.');
@@ -225,6 +259,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
       }
       throw error;
     } finally {
+      unsubscribeTimeout();
       if (context) await context.close().catch(() => undefined);
       if (browser) await browser.close().catch(() => undefined);
     }

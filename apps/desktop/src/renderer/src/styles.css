@@ -42,8 +42,8 @@ button { cursor: pointer; color: inherit; }
 .empty { padding: 22px 16px; color: #7889a3; font-size: 10px; line-height: 1.6; }
 .properties { padding: 15px 13px; display: flex; flex-direction: column; gap: 14px; }
 .properties label { display: flex; flex-direction: column; gap: 6px; color: #9caec6; font-size: 10px; }
-.properties input, .properties textarea, .readonly { width: 100%; border: 1px solid #2b3d59; border-radius: 5px; outline: 0; padding: 8px 9px; color: #e0e8f5; background: #121f34; font-size: 10px; }
-.properties input:focus, .properties textarea:focus { border-color: #6c98e9; }
+.properties input, .properties textarea, .properties select, .readonly { width: 100%; border: 1px solid #2b3d59; border-radius: 5px; outline: 0; padding: 8px 9px; color: #e0e8f5; background: #121f34; font-size: 10px; }
+.properties input:focus, .properties textarea:focus, .properties select:focus { border-color: #6c98e9; }
 .properties textarea { min-height: 68px; resize: vertical; }
 .readonly { color: #92a4bf; }
 .hint { padding: 9px; border: 1px solid #2a405f; border-radius: 5px; color: #9cb2d6; background: #162640; font-size: 9px; line-height: 1.5; }
@@ -110,3 +110,7 @@ footer span:first-child { color: #66cba6; }
 .execution-policy label { display:flex; flex-direction:column; gap:6px; color:#9caec6; font-size:10px; }
 .execution-policy input { width:100%; border:1px solid #2b3d59; border-radius:5px; outline:0; padding:8px 9px; color:#e0e8f5; background:#121f34; font-size:10px; }
 .execution-policy input:focus { border-color:#6c98e9; }
+
+/* Phase 2F: workflow-level execution settings */
+.properties-section-title { color:#7890b2; font:8px 'DM Mono',monospace; letter-spacing:1px; padding-bottom:4px; border-bottom:1px solid #263650; }
+.properties select { min-height:32px; }

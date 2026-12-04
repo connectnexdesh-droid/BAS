@@ -91,8 +91,9 @@ The current runner supports only a single sequential path and a small action set
 - [x] Per-action timeout configuration for navigation, selector and screenshot actions.
 - [x] Bounded retries (maximum three) for selected idempotent actions on transient timeout/network failures.
 - [x] Automatic retries disabled for clicks and tab-management actions to avoid duplicate side effects.
-- [ ] Workflow-wide timeout and configurable failure routing.
-- [ ] Try/catch, failure routing and configurable recovery.
+- [x] Workflow-wide deadline (0 disables; maximum 24 hours) with active browser-context cancellation.
+- [x] Workflow-level and per-action Stop/Continue failure policies, with separate failed-action counts.
+- [ ] Branch-based Try/Catch/Finally, custom recovery handlers and conditional failure routing.
 - [ ] Browser crash detection and worker restart.
 - [ ] Network interruption handling.
 - [ ] Execution queue, persistent run history and emergency stop for all workers.

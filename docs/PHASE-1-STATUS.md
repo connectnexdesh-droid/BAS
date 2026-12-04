@@ -34,11 +34,16 @@
 - [x] Per-action navigation, selector and screenshot timeouts (100–120,000 ms)
 - [x] Bounded retries for Open URL, Type Text, Select Option and Screenshot on transient failures
 - [x] No automatic retries for click/tab actions with possible duplicate side effects
-- [ ] Workflow-wide timeout and configurable failure routing
+- [x] Workflow-wide execution deadline (0 disables; maximum 24 hours)
+- [x] Browser-context cancellation when the workflow deadline expires
+- [x] Workflow-level and per-action Stop/Continue failure policies
+- [x] Failed actions logged and counted separately when execution continues
+- [ ] Branch-based Try/Catch/Finally and custom recovery handlers
 - [x] Single-step a paused workflow for one complete action
 - [ ] Run from selected action, persistent history and crash recovery
 
 ## Current limitations
+- Failure handling currently supports Stop or Continue; branch-based Try/Catch/Finally and custom recovery handlers are not implemented.
 - The workflow runner supports only a single sequential path.
 - Conditions, loops, variables, functions, resources and multithreading are not implemented yet.
 - The cloud runtime is a not-configured adapter.

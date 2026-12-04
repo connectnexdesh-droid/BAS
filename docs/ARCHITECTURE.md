@@ -55,7 +55,9 @@ The target editor is scenario/action-centric, with an optional graph view. Users
 - Pause and resume take effect at safe action boundaries; stop finishes the current Playwright action, then closes the session.
 - Single-step resumes a paused workflow for exactly one complete action, then pauses again at the next safe boundary.
 - Navigation, selector and screenshot actions support configurable 100–120,000 ms timeouts; automatic retries are limited to three attempts and only enabled for Open URL, Type Text, Select Option and Screenshot on transient timeout/network failures.
-- Click and tab-management actions are deliberately not retried automatically to avoid duplicate side effects. Workflow-wide timeout, step debugging, failure routing, conditions, loops, variables and multithreading remain future work.
+- Workflow deadlines are optional (0 disables them; maximum 24 hours). Deadline expiry closes the active Playwright context and returns a distinct timed-out result.
+- Workflow-level and per-action failure policies support Stop or Continue after safe retries are exhausted; continued failures are logged and counted separately.
+- Click and tab-management actions are deliberately not retried automatically to avoid duplicate side effects. Branch-based Try/Catch/Finally, custom recovery handlers, conditions, loops, variables and multithreading remain future work.
 
 ## Product scope exclusions
 

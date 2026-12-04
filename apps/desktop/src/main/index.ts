@@ -529,6 +529,7 @@ function registerIpc(): void {
         startedAt,
         finishedAt: new Date().toISOString(),
         executedNodes: control.executedNodes,
+        failedNodes: control.failedNodes,
         screenshotPaths: [],
         ...(control.state === 'cancelled' ? {} : { error: error instanceof Error ? error.message : String(error) })
       };

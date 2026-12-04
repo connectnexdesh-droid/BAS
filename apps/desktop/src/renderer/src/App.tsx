@@ -6,10 +6,10 @@ import { ReactFlow,
 import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, PanelTopClose } from 'lucide-react';
 import {
   ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, ACTION_TIMEOUT_MAX_MS, ACTION_TIMEOUT_MIN_MS,
-  RETRYABLE_ACTIONS, TIMED_ACTIONS,
+  RETRYABLE_ACTIONS, TIMED_ACTIONS, WORKFLOW_TIMEOUT_MAX_MS,
   createDefaultWorkflow, createWorkflowNode, getExecutionOrder,
   type ActionType, type ExecutionTarget, type RuntimeLog,
-  type WorkflowDefinition, type WorkflowNodeDefinition, type RecordedAction, type RecorderTab
+  type WorkflowDefinition, type WorkflowExecutionSettings, type WorkflowNodeDefinition, type RecordedAction, type RecorderTab
 } from '@bas/workflow-core';
 
 interface CanvasData extends Record<string, unknown> {
@@ -87,6 +87,7 @@ export default function App() {
     if (state === 'running') setStatus('Automation running...');
     if (state === 'paused') setStatus('Automation paused between browser actions.');
     if (state === 'stopping') setStatus('Stopping after the current browser action...');
+    if (state === 'timed_out') setStatus('Workflow deadline reached. Closing the browser session...');
   }), []);
 
   useEffect(() => window.bas.automation.onResult((result) => {
@@ -96,10 +97,12 @@ export default function App() {
     setRunning(false);
     setPaused(false);
     setStatus(result.status === 'completed'
-      ? 'Completed: ' + result.executedNodes + ' node(s)'
+      ? 'Completed: ' + result.executedNodes + ' action(s)' + (result.failedNodes ? ' · ' + result.failedNodes + ' failed and continued' : '')
       : result.status === 'cancelled'
         ? 'Stopped after ' + result.executedNodes + ' completed action(s).'
-        : 'Execution failed: ' + (result.error ?? 'Unknown error'));
+        : result.status === 'timed_out'
+          ? 'Timed out: ' + (result.error ?? 'Workflow deadline reached.')
+          : 'Execution failed: ' + (result.error ?? 'Unknown error'));
   }), []);
 
   useEffect(() => window.bas.recorder.onAction((action) => {
@@ -146,7 +149,17 @@ export default function App() {
     setNodes((items) => items.map((node) => {
       if (node.id !== selectedId) return node;
       if (key === 'label') return { ...node, data: { ...node.data, label: String(value) } };
-      return { ...node, data: { ...node.data, config: { ...node.data.config, [key]: value } } };
+      const config = { ...node.data.config };
+      if (key === 'onError' && value === 'default') delete config.onError;
+      else config[key] = value;
+      return { ...node, data: { ...node.data, config } };
+    }));
+  };
+
+  const updateWorkflowExecution = (key: 'timeoutMs' | 'failureMode', value: number | string) => {
+    setBase((current) => ({
+      ...current,
+      execution: { ...current.execution, [key]: value } as WorkflowExecutionSettings
     }));
   };
 
@@ -450,7 +463,33 @@ export default function App() {
 
         <aside className="inspector">
           <div className="panel-title">PROPERTIES</div>
-          {!selected ? <div className="empty">Select a node to edit its settings.</div> : (
+          {!selected ? (
+            <div className="properties">
+              <div className="properties-section-title">WORKFLOW SETTINGS</div>
+              <label>Workflow timeout (seconds)
+                <input
+                  type="number"
+                  min={0}
+                  max={WORKFLOW_TIMEOUT_MAX_MS / 1000}
+                  step={1}
+                  disabled={running}
+                  value={String(Math.floor((base.execution?.timeoutMs ?? 0) / 1000))}
+                  onChange={(event) => updateWorkflowExecution('timeoutMs', Math.max(0, Math.min(WORKFLOW_TIMEOUT_MAX_MS, Number(event.target.value) * 1000)))}
+                />
+              </label>
+              <label>Default action failure
+                <select
+                  disabled={running}
+                  value={base.execution?.failureMode ?? 'stop'}
+                  onChange={(event) => updateWorkflowExecution('failureMode', event.target.value)}
+                >
+                  <option value="stop">Stop workflow</option>
+                  <option value="continue">Continue to next action</option>
+                </select>
+              </label>
+              <div className="hint">Set timeout to 0 for no workflow deadline. A deadline closes the active browser context. Failure policy applies after safe retries are exhausted; individual actions can override it.</div>
+            </div>
+          ) : (
             <div className="properties">
               <label>Node name<input value={selected.data.label} onChange={(event) => updateSelected('label', event.target.value)} /></label>
               <label>Action type<div className="readonly">{selected.data.action}</div></label>
@@ -468,6 +507,18 @@ export default function App() {
                   ? <input type="url" placeholder="https://example.com" value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} />
                   : <textarea value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} />}
               </label>}
+              {selected.data.action !== 'start' && (
+                <label>On action failure
+                  <select
+                    value={String(selected.data.config.onError ?? 'default')}
+                    onChange={(event) => updateSelected('onError', event.target.value)}
+                  >
+                    <option value="default">Use workflow default</option>
+                    <option value="stop">Stop workflow</option>
+                    <option value="continue">Continue to next action</option>
+                  </select>
+                </label>
+              )}
               {supportsTimeout && (
                 <div className="execution-policy">
                   <div className="execution-policy-title">EXECUTION POLICY</div>

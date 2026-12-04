@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import type { BrowserProfile, ExecutionResult, ExecutionTarget, RuntimeLog, WorkflowDefinition } from '@bas/workflow-core';
+import type { BrowserProfile, ExecutionResult, ExecutionTarget, RecordedAction, RuntimeLog, WorkflowDefinition } from '@bas/workflow-core';
 
 declare global {
   interface Window {
@@ -12,6 +12,11 @@ declare global {
         list(): Promise<BrowserProfile[]>;
         create(name: string): Promise<BrowserProfile>;
         delete(profileId: string): Promise<BrowserProfile[]>;
+      };
+      recorder: {
+        start(profileId: string): Promise<{ profileId: string }>;
+        stop(): Promise<RecordedAction[]>;
+        onAction(callback: (action: RecordedAction) => void): () => void;
       };
       automation: {
         run(workflow: WorkflowDefinition, target?: ExecutionTarget, profileId?: string): Promise<ExecutionResult>;

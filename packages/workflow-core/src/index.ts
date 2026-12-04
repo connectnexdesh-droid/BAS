@@ -6,6 +6,7 @@ const defaults: Record<ActionType, { label: string; config: Record<string, strin
   openUrl: { label: 'Open URL', config: { url: 'https://example.com' } },
   click: { label: 'Click Element', config: { selector: 'button' } },
   typeText: { label: 'Type Text', config: { selector: 'input', text: 'Hello world' } },
+  selectOption: { label: 'Select Option', config: { selector: 'select', value: 'option-value' } },
   wait: { label: 'Wait', config: { durationMs: 1000 } },
   screenshot: { label: 'Screenshot', config: {} },
   log: { label: 'Log', config: { message: 'Workflow step completed.' } }
@@ -42,7 +43,7 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
 
   const ids = new Set<string>();
   let starts = 0;
-  const actions: ActionType[] = ['start', 'openUrl', 'click', 'typeText', 'wait', 'screenshot', 'log'];
+  const actions: ActionType[] = ['start', 'openUrl', 'click', 'typeText', 'selectOption', 'wait', 'screenshot', 'log'];
   for (const node of workflow.nodes) {
     if (!node || typeof node.id !== 'string' || !node.id.trim() || ids.has(node.id)) throw new Error('Node IDs must be present and unique.');
     ids.add(node.id);
@@ -121,7 +122,7 @@ export function getExecutionOrder(workflow: WorkflowDefinition): WorkflowNodeDef
     if (visited.has(current.id)) throw new Error('Workflow contains a cycle.');
     visited.add(current.id);
     ordered.push(current);
-    const nextId = outgoing.get(current.id)?.[0];
+    const nextId: string | undefined = outgoing.get(current.id)?.[0];
     current = nextId ? byId.get(nextId) : undefined;
   }
 

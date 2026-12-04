@@ -104,3 +104,14 @@ footer span:first-child { color: #66cba6; }
 .profile-delete-button:disabled { opacity:.5; cursor:wait; }
 .profile-modal-footer { padding:12px 20px 15px; border-top:1px solid #263650; color:#7889a2; font-size:9px; line-height:1.5; }
 @media (max-width:1280px) { .profile-picker > span { display:none; } .profile-picker select { max-width:105px; } }
+
+
+/* Phase 2B: browser recorder controls */
+.toolbar-actions .record-start,
+.toolbar-actions .record-stop { height:33px; padding:0 10px; display:flex; align-items:center; gap:6px; font-size:10px; font-weight:650; }
+.toolbar-actions .record-start { color:#ffabb5; background:#321f2b; border-color:#68404d; }
+.toolbar-actions .record-start:hover:not(:disabled) { background:#482632; border-color:#a85a6b; }
+.toolbar-actions .record-stop { color:#fff; background:#a43d4c; border-color:#c45b69; }
+.toolbar-actions .record-stop:hover:not(:disabled) { background:#bd4657; }
+.toolbar-actions .record-start:disabled,
+.toolbar-actions .record-stop:disabled { opacity:.55; cursor:wait; }

@@ -1,4 +1,11 @@
-export type ActionType = 'start' | 'openUrl' | 'click' | 'typeText' | 'wait' | 'screenshot' | 'log';
+export type ActionType = 'start' | 'openUrl' | 'click' | 'typeText' | 'selectOption' | 'wait' | 'screenshot' | 'log';
+export type RecordedActionType = Extract<ActionType, 'openUrl' | 'click' | 'typeText' | 'selectOption'>;
+
+export interface RecordedAction {
+  action: RecordedActionType;
+  label: string;
+  config: Record<string, string | number | boolean>;
+}
 export type ExecutionTarget = 'local' | 'cloud';
 export type LogLevel = 'info' | 'success' | 'warning' | 'error';
 

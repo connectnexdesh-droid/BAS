@@ -1,16 +1,96 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { chromium, type BrowserContext, type Page } from 'playwright';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deserializeWorkflow, validateWorkflow } from '@bas/workflow-core';
-import type { BrowserProfile, ExecutionTarget, WorkflowDefinition } from '@bas/workflow-core';
+import type { BrowserProfile, ExecutionTarget, RecordedAction, WorkflowDefinition } from '@bas/workflow-core';
 import { WorkflowRunner } from '@bas/browser-engine';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 let mainWindow: BrowserWindow | null = null;
 const activeProfileRuns = new Set<string>();
 let profileMutationQueue: Promise<void> = Promise.resolve();
+
+interface RecorderSession {
+  profileId: string;
+  context: BrowserContext;
+  actions: RecordedAction[];
+  send: (action: RecordedAction) => void;
+  attachedPages: WeakSet<Page>;
+  lastInteractionAt: number;
+}
+let activeRecorder: RecorderSession | null = null;
+
+const recorderInitScript = String.raw`
+(() => {
+  if (window.top !== window) return;
+  const send = (action, config) => {
+    try {
+      if (typeof window.__basRecord === 'function') void window.__basRecord({ action, config });
+    } catch {}
+  };
+  const selectorFor = (element) => {
+    if (element.id) {
+      const idSelector = '#' + CSS.escape(element.id);
+      try {
+        if (document.querySelectorAll(idSelector).length === 1) return idSelector;
+      } catch {}
+    }
+    const tag = element.tagName.toLowerCase();
+    for (const attribute of ['data-testid', 'name', 'aria-label']) {
+      const value = element.getAttribute(attribute);
+      if (!value) continue;
+      const escaped = value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+      const candidate = tag + '[' + attribute + '="' + escaped + '"]';
+      try {
+        if (document.querySelectorAll(candidate).length === 1) return candidate;
+      } catch {}
+    }
+    const parts = [];
+    let current = element;
+    while (current && current.nodeType === 1 && parts.length < 8) {
+      let part = current.tagName.toLowerCase();
+      const parent = current.parentElement;
+      if (parent) {
+        const siblings = Array.from(parent.children).filter((child) => child.tagName === current.tagName);
+        if (siblings.length > 1) part += ':nth-of-type(' + (siblings.indexOf(current) + 1) + ')';
+      }
+      parts.unshift(part);
+      const candidate = parts.join(' > ');
+      try {
+        if (document.querySelectorAll(candidate).length === 1) return candidate;
+      } catch {}
+      current = parent;
+    }
+    return parts.join(' > ');
+  };
+  document.addEventListener('click', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const element = target.closest('button, a, label, [role="button"], input[type="button"], input[type="submit"], input[type="checkbox"], input[type="radio"]');
+    if (!element) return;
+    if (element instanceof HTMLInputElement && ['password', 'hidden', 'file'].includes(element.type)) return;
+    send('click', { selector: selectorFor(element) });
+  }, true);
+  document.addEventListener('change', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLSelectElement) {
+      if (target.multiple) return;
+      send('selectOption', { selector: selectorFor(target), value: target.value });
+      return;
+    }
+    if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return;
+    if (target instanceof HTMLInputElement) {
+      if (['password', 'hidden', 'file', 'checkbox', 'radio', 'button', 'submit', 'reset'].includes(target.type)) return;
+      const autocomplete = (target.autocomplete || '').toLowerCase();
+      if (autocomplete.includes('password') || autocomplete === 'one-time-code') return;
+    }
+    send('typeText', { selector: selectorFor(target), text: target.value });
+  }, true);
+})();
+`;
 
 function getProfileRoot(): string {
   return path.join(app.getPath('userData'), 'browser-profiles');
@@ -128,7 +208,7 @@ async function reserveProfileForRun(profileId: string): Promise<string> {
     const profile = profiles.find((item) => item.id === profileId);
     if (!profile) throw new Error('Browser profile not found. Refresh the profile list and try again.');
     if (activeProfileRuns.has(profileId)) {
-      throw new Error('This browser profile is already running another workflow. Choose another profile or wait for the current run to finish.');
+      throw new Error('This browser profile is already in use by another workflow or recorder. Choose another profile or wait for it to finish.');
     }
     activeProfileRuns.add(profileId);
     const updated = profiles.map((item) => item.id === profileId ? { ...item, lastUsedAt: new Date().toISOString() } : item);
@@ -139,6 +219,59 @@ async function reserveProfileForRun(profileId: string): Promise<string> {
       throw error;
     }
     return getProfileDirectory(profile.id);
+  });
+}
+
+function normalizeRecordedAction(input: unknown): RecordedAction | null {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const candidate = input as Record<string, unknown>;
+  if (!candidate.config || typeof candidate.config !== 'object' || Array.isArray(candidate.config)) return null;
+  const config = candidate.config as Record<string, unknown>;
+  const selector = typeof config.selector === 'string' ? config.selector.trim() : '';
+  if (!selector || selector.length > 500) return null;
+
+  if (candidate.action === 'click') {
+    return { action: 'click', label: 'Click Element', config: { selector } };
+  }
+  if (candidate.action === 'typeText') {
+    if (typeof config.text !== 'string' || config.text.length > 10000) return null;
+    return { action: 'typeText', label: 'Type Text', config: { selector, text: config.text } };
+  }
+  if (candidate.action === 'selectOption') {
+    if (typeof config.value !== 'string' || config.value.length > 500) return null;
+    return { action: 'selectOption', label: 'Select Option', config: { selector, value: config.value } };
+  }
+  if (candidate.action === 'openUrl') {
+    if (typeof config.url !== 'string' || config.url.length > 2048) return null;
+    try {
+      const url = new URL(config.url);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+      return { action: 'openUrl', label: 'Open URL', config: { url: url.toString() } };
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function emitRecordedAction(session: RecorderSession, action: RecordedAction): void {
+  session.actions.push(action);
+  session.send(action);
+}
+
+function attachRecorderPage(session: RecorderSession, page: Page): void {
+  if (session.attachedPages.has(page)) return;
+  session.attachedPages.add(page);
+  page.on('framenavigated', (frame) => {
+    if (frame !== page.mainFrame()) return;
+    const url = frame.url();
+    if (!url.startsWith('http://') && !url.startsWith('https://')) return;
+    if (Date.now() - session.lastInteractionAt < 1600) {
+      session.lastInteractionAt = 0;
+      return;
+    }
+    const action = normalizeRecordedAction({ action: 'openUrl', config: { url } });
+    if (action) emitRecordedAction(session, action);
   });
 }
 
@@ -193,6 +326,63 @@ function registerIpc(): void {
   ipcMain.handle('profiles:create', async (_event, name: unknown) => createBrowserProfile(name));
   ipcMain.handle('profiles:delete', async (_event, profileId: unknown) => deleteBrowserProfile(profileId));
 
+  ipcMain.handle('recorder:start', async (event, profileId: unknown) => {
+    if (activeRecorder) throw new Error('Stop the current browser recording before starting another.');
+    const requestedProfileId = typeof profileId === 'string' ? profileId : 'default';
+    const profileDirectory = await reserveProfileForRun(requestedProfileId);
+    let context: BrowserContext | undefined;
+    try {
+      context = await chromium.launchPersistentContext(profileDirectory, {
+        headless: false,
+        acceptDownloads: true
+      });
+      const session: RecorderSession = {
+        profileId: requestedProfileId,
+        context,
+        actions: [],
+        send: (action) => {
+          if (!event.sender.isDestroyed()) event.sender.send('recorder:action', action);
+        },
+        attachedPages: new WeakSet<Page>(),
+        lastInteractionAt: 0
+      };
+      activeRecorder = session;
+      await context.exposeBinding('__basRecord', (_source, input: unknown) => {
+        if (activeRecorder !== session) return;
+        const action = normalizeRecordedAction(input);
+        if (!action) return;
+        session.lastInteractionAt = Date.now();
+        emitRecordedAction(session, action);
+      });
+      await context.addInitScript(recorderInitScript);
+      context.on('page', (page) => attachRecorderPage(session, page));
+      const pages = context.pages();
+      if (pages.length === 0) {
+        attachRecorderPage(session, await context.newPage());
+      } else {
+        pages.forEach((page) => attachRecorderPage(session, page));
+      }
+      return { profileId: requestedProfileId };
+    } catch (error) {
+      activeRecorder = null;
+      if (context) await context.close().catch(() => undefined);
+      activeProfileRuns.delete(requestedProfileId);
+      throw error;
+    }
+  });
+
+  ipcMain.handle('recorder:stop', async () => {
+    const session = activeRecorder;
+    if (!session) return [];
+    activeRecorder = null;
+    try {
+      await session.context.close().catch(() => undefined);
+      return [...session.actions];
+    } finally {
+      activeProfileRuns.delete(session.profileId);
+    }
+  });
+
   ipcMain.handle('automation:run', async (event, workflow: WorkflowDefinition, target: ExecutionTarget = 'local', profileId: string = 'default') => {
     validateWorkflow(workflow);
     if (target !== 'local' && target !== 'cloud') throw new Error('Unsupported execution target.');
@@ -223,6 +413,13 @@ app.whenReady().then(async () => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+app.on('before-quit', () => {
+  const session = activeRecorder;
+  activeRecorder = null;
+  if (session) {
+    void session.context.close().finally(() => activeProfileRuns.delete(session.profileId));
+  }
 });
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

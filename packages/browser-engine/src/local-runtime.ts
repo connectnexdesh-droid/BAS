@@ -67,6 +67,14 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             emitLog(emit, 'success', 'Filled ' + selector, node.id);
             break;
           }
+          case 'selectOption': {
+            const selector = text(node, 'selector').trim();
+            if (!selector) throw new Error('Select Option requires a CSS selector.');
+            const value = text(node, 'value');
+            await page.locator(selector).first().selectOption(value, { timeout: 15000 });
+            emitLog(emit, 'success', 'Selected option in ' + selector, node.id);
+            break;
+          }
           case 'wait': {
             const ms = Math.max(0, Math.min(60000, number(node, 'durationMs', 1000)));
             await page.waitForTimeout(ms);

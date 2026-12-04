@@ -3,11 +3,11 @@ import { ReactFlow,
   addEdge, Background, BackgroundVariant, Controls, MiniMap, MarkerType,
   useEdgesState, useNodesState, type Connection, type Edge, type Node
 } from '@xyflow/react';
-import { Play, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, Users, X, Trash2 } from 'lucide-react';
+import { Play, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, Users, X, Trash2, CircleDot, Square, ListChecks } from 'lucide-react';
 import {
-  createDefaultWorkflow, createWorkflowNode,
+  createDefaultWorkflow, createWorkflowNode, getExecutionOrder,
   type ActionType, type ExecutionTarget, type RuntimeLog,
-  type WorkflowDefinition, type WorkflowNodeDefinition, type BrowserProfile
+  type WorkflowDefinition, type WorkflowNodeDefinition, type BrowserProfile, type RecordedAction
 } from '@bas/workflow-core';
 
 interface CanvasData extends Record<string, unknown> {
@@ -40,6 +40,7 @@ const actionButtons: { action: ActionType; label: string; icon: typeof Play }[] 
   { action: 'openUrl', label: 'Open URL', icon: Globe },
   { action: 'click', label: 'Click Element', icon: MousePointer2 },
   { action: 'typeText', label: 'Type Text', icon: Type },
+  { action: 'selectOption', label: 'Select Option', icon: ListChecks },
   { action: 'wait', label: 'Wait', icon: Timer },
   { action: 'screenshot', label: 'Screenshot', icon: Camera },
   { action: 'log', label: 'Log', icon: Terminal }
@@ -63,6 +64,9 @@ export default function App() {
   const [profileNameDraft, setProfileNameDraft] = useState('');
   const [profileError, setProfileError] = useState('');
   const [profileBusy, setProfileBusy] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recordingBusy, setRecordingBusy] = useState(false);
+  const [recordedActions, setRecordedActions] = useState<RecordedAction[]>([]);
 
   const selected = nodes.find((node) => node.id === selectedId);
   const nodeTypes = useMemo(() => ({}), []);
@@ -80,6 +84,11 @@ export default function App() {
     });
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => window.bas.recorder.onAction((action) => {
+    setRecordedActions((items) => [...items, action]);
+    setStatus('Recorded ' + action.label);
+  }), []);
 
   const currentWorkflow = useCallback(
     () => toWorkflow(name, nodes, edges, base),
@@ -108,6 +117,84 @@ export default function App() {
       if (key === 'label') return { ...node, data: { ...node.data, label: String(value) } };
       return { ...node, data: { ...node.data, config: { ...node.data.config, [key]: value } } };
     }));
+  };
+
+  const appendRecordedActions = (actions: RecordedAction[]) => {
+    if (actions.length === 0) return;
+    let order: WorkflowNodeDefinition[];
+    try {
+      order = getExecutionOrder(currentWorkflow());
+    } catch (error) {
+      setStatus('Recorded actions were not added: ' + (error instanceof Error ? error.message : String(error)));
+      return;
+    }
+
+    const lastNode = order[order.length - 1];
+    const startX = Math.max(...nodes.map((node) => node.position.x), lastNode.position.x) + 240;
+    const addedNodes: CanvasNode[] = [];
+    const addedEdges: Edge[] = [];
+    let previousId = lastNode.id;
+
+    actions.forEach((action, index) => {
+      const definition = createWorkflowNode(action.action, { x: startX + index * 230, y: lastNode.position.y });
+      const node: CanvasNode = {
+        id: definition.id,
+        type: 'default',
+        position: definition.position,
+        data: { label: action.label, action: action.action, config: { ...action.config } }
+      };
+      addedNodes.push(node);
+      addedEdges.push({
+        id: 'edge-' + crypto.randomUUID(),
+        source: previousId,
+        target: node.id,
+        animated: true,
+        markerEnd: { type: MarkerType.ArrowClosed }
+      });
+      previousId = node.id;
+    });
+
+    setNodes((items) => [...items, ...addedNodes]);
+    setEdges((items) => [...items, ...addedEdges]);
+    setSelectedId(addedNodes[addedNodes.length - 1].id);
+  };
+
+  const startRecording = async () => {
+    if (recording || recordingBusy || running) return;
+    try {
+      getExecutionOrder(currentWorkflow());
+    } catch (error) {
+      setStatus('Connect the workflow into one sequence before recording: ' + (error instanceof Error ? error.message : String(error)));
+      return;
+    }
+    setRecordingBusy(true);
+    setRecordedActions([]);
+    try {
+      await window.bas.recorder.start(selectedProfileId);
+      setRecording(true);
+      setStatus('Recording started. Interact with the opened Chromium window.');
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not start browser recording.');
+    } finally {
+      setRecordingBusy(false);
+    }
+  };
+
+  const stopRecording = async () => {
+    if (!recording || recordingBusy) return;
+    setRecordingBusy(true);
+    try {
+      const actions = await window.bas.recorder.stop();
+      setRecordedActions(actions);
+      setRecording(false);
+      appendRecordedActions(actions);
+      setStatus('Recording stopped. ' + actions.length + ' action(s) added to the workflow.');
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not stop browser recording.');
+    } finally {
+      setRecording(false);
+      setRecordingBusy(false);
+    }
   };
 
   const createProfile = async () => {
@@ -170,7 +257,7 @@ export default function App() {
   };
 
   const run = async () => {
-    if (running) return;
+    if (running || recording || recordingBusy) return;
     setLogs([]);
     setRunning(true);
     setStatus('Starting ' + target + ' runtime...');
@@ -189,9 +276,10 @@ export default function App() {
   const configField = selected?.data.action === 'openUrl' ? 'url'
     : selected?.data.action === 'click' ? 'selector'
     : selected?.data.action === 'typeText' ? 'selector'
+    : selected?.data.action === 'selectOption' ? 'selector'
     : selected?.data.action === 'wait' ? 'durationMs'
     : selected?.data.action === 'log' ? 'message' : null;
-  const secondaryField = selected?.data.action === 'typeText' ? 'text' : null;
+  const secondaryField = selected?.data.action === 'typeText' ? 'text' : selected?.data.action === 'selectOption' ? 'value' : null;
 
   return (
     <div className="app">
@@ -199,12 +287,15 @@ export default function App() {
         <div className="brand"><span className="brand-icon"><Workflow size={19} /></span><b>BAS Studio</b><small> BROWSER AUTOMATION</small></div>
         <div className="workflow-name"><span>Workflows /</span><input value={name} onChange={(event) => setName(event.target.value)} /></div>
         <div className="toolbar-actions">
+          {recording
+            ? <button className="record-stop" onClick={() => void stopRecording()} disabled={recordingBusy}><Square size={13} fill="currentColor" /> Stop · {recordedActions.length}</button>
+            : <button className="record-start" onClick={() => void startRecording()} disabled={recordingBusy || running}><CircleDot size={14} /> {recordingBusy ? 'Starting...' : 'Record'}</button>}
           <div className="profile-picker">
             <span>PROFILE</span>
-            <select value={selectedProfileId} onChange={(event) => setSelectedProfileId(event.target.value)} disabled={profiles.length === 0} aria-label="Browser profile">
+            <select value={selectedProfileId} onChange={(event) => setSelectedProfileId(event.target.value)} disabled={profiles.length === 0 || recording || running} aria-label="Browser profile">
               {profiles.map((profile) => <option value={profile.id} key={profile.id}>{profile.name}</option>)}
             </select>
-            <button className="secondary profile-manage-button" onClick={() => { setProfileError(''); setProfileManagerOpen(true); }}><Users size={14} /> Profiles</button>
+            <button className="secondary profile-manage-button" disabled={recording || running} onClick={() => { setProfileError(''); setProfileManagerOpen(true); }}><Users size={14} /> Profiles</button>
           </div>
           <select value={target} onChange={(event) => setTarget(event.target.value as ExecutionTarget)}>
             <option value="local">Local runtime</option>
@@ -212,7 +303,7 @@ export default function App() {
           </select>
           <button className="secondary" onClick={load}><FolderOpen size={15} /> Open</button>
           <button className="secondary" onClick={save}><Save size={15} /> Save</button>
-          <button className="run" onClick={run} disabled={running}><Play size={14} fill="currentColor" /> {running ? 'Running...' : 'Run workflow'}</button>
+          <button className="run" onClick={run} disabled={running || recording || recordingBusy}><Play size={14} fill="currentColor" /> {running ? 'Running...' : 'Run workflow'}</button>
         </div>
       </header>
 
@@ -264,7 +355,7 @@ export default function App() {
                   : <input type={configField === 'durationMs' ? 'number' : 'text'} value={String(selected.data.config[configField] ?? '')}
                     onChange={(event) => updateSelected(configField, configField === 'durationMs' ? Number(event.target.value) : event.target.value)} />}
               </label>}
-              {secondaryField && <label>Text to enter<textarea value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} /></label>}
+              {secondaryField && <label>{selected?.data.action === 'selectOption' ? 'Option value' : 'Text to enter'}<textarea value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} /></label>}
               {selected.data.action === 'screenshot' && <div className="hint">Full-page PNG will be saved in your Windows Pictures/BAS Studio folder.</div>}
               {selected.data.action === 'start' && <div className="hint">Connect Start to the first action in your workflow.</div>}
             </div>
@@ -315,7 +406,7 @@ export default function App() {
           </section>
         </div>
       )}
-      <footer><span>● Engine ready</span><span>{status}</span><span>BAS STUDIO · PHASE 2A</span></footer>
+      <footer><span>● Engine ready</span><span>{status}</span><span>BAS STUDIO · PHASE 2B</span></footer>
     </div>
   );
 }

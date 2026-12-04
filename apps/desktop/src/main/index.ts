@@ -139,6 +139,10 @@ function validateProxyInput(input: unknown): ProxySettingsInput {
   const value = input as Record<string, unknown>;
   if (typeof value.enabled !== 'boolean') throw new Error('Choose whether the proxy is enabled.');
   if (!isProxyProtocol(value.protocol)) throw new Error('Choose HTTP, HTTPS or SOCKS5.');
+  if (value.host !== undefined && typeof value.host !== 'string') throw new Error('Proxy host must be text.');
+  if (value.bypass !== undefined && typeof value.bypass !== 'string') throw new Error('Proxy bypass rules must be text.');
+  if (value.username !== undefined && typeof value.username !== 'string') throw new Error('Proxy username must be text.');
+  if (value.password !== undefined && typeof value.password !== 'string') throw new Error('Proxy password must be text.');
   const host = typeof value.host === 'string' ? value.host.trim() : '';
   const invalidHostCharacter = ['/', '@', '?', '#', String.fromCharCode(92)];
   if (host.length > 255 || hasControlCharacters(host)
@@ -220,27 +224,29 @@ async function getProxyProfileSettings(profileIdInput: unknown): Promise<ProxyPr
   return proxySummary(await getStoredProxySettings(profileId));
 }
 async function saveProxyProfileSettings(profileIdInput: unknown, input: unknown): Promise<ProxyProfileSettings> {
-  const profileId = await requireProxyProfile(profileIdInput);
-  if (activeProfileRuns.has(profileId)) throw new Error('Stop this profile’s recorder or workflow before changing its proxy settings.');
-  const incoming = validateProxyInput(input);
-  const store = await readProxyStore(getProxyStorePath());
-  const previous = store[profileId];
-  const username = incoming.clearCredentials ? '' : incoming.username || incoming.password
-    ? incoming.username ?? '' : previous?.username ?? '';
-  const password = incoming.clearCredentials ? '' : incoming.username || incoming.password
-    ? incoming.password ?? '' : previous?.password ?? '';
-  const saved: StoredProxySettings = {
-    enabled: incoming.enabled,
-    protocol: incoming.protocol,
-    host: incoming.host,
-    port: incoming.port,
-    bypass: incoming.bypass ?? '',
-    username,
-    password
-  };
-  store[profileId] = saved;
-  await writeProxyStore(getProxyStorePath(), store);
-  return proxySummary(saved);
+  return withProfileMutation(async () => {
+    const profileId = await requireProxyProfile(profileIdInput);
+    if (activeProfileRuns.has(profileId)) throw new Error('Stop this profile’s recorder or workflow before changing its proxy settings.');
+    const incoming = validateProxyInput(input);
+    const store = await readProxyStore(getProxyStorePath());
+    const previous = store[profileId];
+    const username = incoming.clearCredentials ? '' : incoming.username || incoming.password
+      ? incoming.username ?? '' : previous?.username ?? '';
+    const password = incoming.clearCredentials ? '' : incoming.username || incoming.password
+      ? incoming.password ?? '' : previous?.password ?? '';
+    const saved: StoredProxySettings = {
+      enabled: incoming.enabled,
+      protocol: incoming.protocol,
+      host: incoming.host,
+      port: incoming.port,
+      bypass: incoming.bypass ?? '',
+      username,
+      password
+    };
+    store[profileId] = saved;
+    await writeProxyStore(getProxyStorePath(), store);
+    return proxySummary(saved);
+  });
 }
 async function testProxyProfileSettings(profileIdInput: unknown, input: unknown): Promise<ProxyTestResult> {
   const profileId = await requireProxyProfile(profileIdInput);

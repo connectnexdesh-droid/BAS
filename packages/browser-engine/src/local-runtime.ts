@@ -21,6 +21,13 @@ function number(node: WorkflowNodeDefinition, key: string, fallback: number): nu
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
+function elementLocator(page: Page, node: WorkflowNodeDefinition, selector: string) {
+  const frameSelector = text(node, 'frameSelector').trim();
+  return frameSelector
+    ? page.frameLocator(frameSelector).locator(selector).first()
+    : page.locator(selector).first();
+}
+
 async function performWithNavigationWait(
   page: Page,
   node: WorkflowNodeDefinition,
@@ -187,35 +194,35 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             const selector = text(node, 'selector').trim();
             if (!selector) throw new Error('Click Element requires a CSS selector.');
             await performWithNavigationWait(page, node, timeoutMs, emit,
-              () => page.locator(selector).first().click({ timeout: timeoutMs }));
+              () => elementLocator(page, node, selector).click({ timeout: timeoutMs }));
             emitLog(emit, 'success', 'Clicked ' + selector, node.id);
             break;
           }
           case 'doubleClick': {
             const selector = text(node, 'selector').trim();
             if (!selector) throw new Error('Double Click Element requires a CSS selector.');
-            await page.locator(selector).first().dblclick({ timeout: timeoutMs });
+            await elementLocator(page, node, selector).dblclick({ timeout: timeoutMs });
             emitLog(emit, 'success', 'Double-clicked ' + selector, node.id);
             break;
           }
           case 'rightClick': {
             const selector = text(node, 'selector').trim();
             if (!selector) throw new Error('Right Click Element requires a CSS selector.');
-            await page.locator(selector).first().click({ button: 'right', timeout: timeoutMs });
+            await elementLocator(page, node, selector).click({ button: 'right', timeout: timeoutMs });
             emitLog(emit, 'success', 'Right-clicked ' + selector, node.id);
             break;
           }
           case 'hover': {
             const selector = text(node, 'selector').trim();
             if (!selector) throw new Error('Hover Element requires a CSS selector.');
-            await page.locator(selector).first().hover({ timeout: timeoutMs });
+            await elementLocator(page, node, selector).hover({ timeout: timeoutMs });
             emitLog(emit, 'success', 'Hovered over ' + selector, node.id);
             break;
           }
           case 'clearField': {
             const selector = text(node, 'selector').trim();
             if (!selector) throw new Error('Clear Field requires a CSS selector.');
-            await page.locator(selector).first().fill('', { timeout: timeoutMs });
+            await elementLocator(page, node, selector).fill('', { timeout: timeoutMs });
             emitLog(emit, 'success', 'Cleared field ' + selector, node.id);
             break;
           }
@@ -230,7 +237,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             const sourceSelector = text(node, 'sourceSelector').trim();
             const targetSelector = text(node, 'targetSelector').trim();
             if (!sourceSelector || !targetSelector) throw new Error('Drag and Drop requires source and target CSS selectors.');
-            await page.locator(sourceSelector).first().dragTo(page.locator(targetSelector).first(), { timeout: timeoutMs });
+            await elementLocator(page, node, sourceSelector).dragTo(elementLocator(page, node, targetSelector), { timeout: timeoutMs });
             emitLog(emit, 'success', 'Dragged ' + sourceSelector + ' to ' + targetSelector, node.id);
             break;
           }
@@ -246,7 +253,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
           case 'typeText': {
             const selector = text(node, 'selector').trim();
             if (!selector) throw new Error('Type Text requires a CSS selector.');
-            await page.locator(selector).first().fill(text(node, 'text'), { timeout: timeoutMs });
+            await elementLocator(page, node, selector).fill(text(node, 'text'), { timeout: timeoutMs });
             emitLog(emit, 'success', 'Filled ' + selector, node.id);
             break;
           }
@@ -255,7 +262,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             if (!selector) throw new Error('Select Option requires a CSS selector.');
             const value = text(node, 'value');
             await performWithNavigationWait(page, node, timeoutMs, emit,
-              () => page.locator(selector).first().selectOption(value, { timeout: timeoutMs }));
+              () => elementLocator(page, node, selector).selectOption(value, { timeout: timeoutMs }));
             emitLog(emit, 'success', 'Selected option in ' + selector, node.id);
             break;
           }

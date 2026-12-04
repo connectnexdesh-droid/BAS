@@ -948,6 +948,10 @@ export default function App() {
                 </label>}
                 <div className="hint">When enabled, this action waits for a full-page or same-document navigation and records the response status when available. It fails if no navigation occurs before the action timeout.</div>
               </>}
+              {selected && ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'dragDrop', 'typeText', 'selectOption'].includes(selected.data.action) && <label>Frame CSS selector (optional)
+                <input type="text" maxLength={512} placeholder="iframe[name='content']" value={String(selected.data.config.frameSelector ?? '')} onChange={(event) => updateSelected('frameSelector', event.target.value)} />
+                <span className="field-hint">Leave blank for the main page. Enter an iframe CSS selector to target elements inside that frame.</span>
+              </label>}
               {configField && <label>{configField === 'url' ? 'Website URL' : configField === 'selector' ? 'CSS selector' : configField === 'sourceSelector' ? 'Source CSS selector' : configField === 'key' ? 'Key to press' : configField === 'direction' ? 'Scroll direction' : configField === 'tabName' ? 'Tab name' : configField === 'durationMs' ? 'Duration (ms)' : configField === 'state' ? 'Wait until' : 'Log message'}
                 {configField === 'message' ? <textarea value={String(selected.data.config[configField] ?? '')} onChange={(event) => updateSelected(configField, event.target.value)} />
                   : configField === 'state' ? <select value={String(selected.data.config.state ?? 'load')} onChange={(event) => updateSelected('state', event.target.value)}>
@@ -960,7 +964,7 @@ export default function App() {
                   </select>
                   : configField === 'sourceSelector' || configField === 'selector' ? <div className="selector-field-row">
                     <input type="text" value={String(selected.data.config[configField] ?? '')} onChange={(event) => updateSelected(configField, event.target.value)} />
-                    <button type="button" className="pick-selector-button" onClick={() => void pickSelector()} disabled={!recording || recordingBusy}>Pick</button>
+                    <button type="button" className="pick-selector-button" onClick={() => void pickSelector()} disabled={!recording || recordingBusy || Boolean(String(selected.data.config.frameSelector ?? '').trim())} title={String(selected.data.config.frameSelector ?? '').trim() ? 'Selector picker currently targets the main page only.' : 'Pick a selector from the recorded page'}>Pick</button>
                   </div>
                   : <input type={configField === 'durationMs' ? 'number' : 'text'} value={String(selected.data.config[configField] ?? '')}
                     onChange={(event) => updateSelected(configField, configField === 'durationMs' ? Number(event.target.value) : event.target.value)} />}
@@ -1026,6 +1030,7 @@ export default function App() {
               )}
               {(selected.data.action === 'doubleClick' || selected.data.action === 'rightClick' || selected.data.action === 'hover' || selected.data.action === 'clearField' || selected.data.action === 'dragDrop' || selected.data.action === 'pressKey') && <div className="hint">This action can trigger page-side effects and is not automatically retried.</div>}
               {selected.data.action === 'scroll' && <div className="hint">Scrolls the active page by the selected pixel distance. Positive and negative direction is handled automatically.</div>}
+              {selected && ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'dragDrop', 'typeText', 'selectOption'].includes(selected.data.action) && String(selected.data.config.frameSelector ?? '').trim() !== '' && <div className="hint">Frame targeting uses the first matching iframe. The visual selector picker currently supports the main page only.</div>}
               {selected.data.action === 'waitForLoadState' && <div className="hint">Waits for the current page to reach the selected document/network load state. Network idle waits until requests settle.</div>}
               {(selected.data.action === 'reload' || selected.data.action === 'goBack' || selected.data.action === 'goForward') && <div className="hint">Uses the active browser tab and respects the action timeout configured below.</div>}
               {(selected.data.action === 'newTab' || selected.data.action === 'switchTab' || selected.data.action === 'closeTab') && <div className="hint">Use a unique tab name. New Tab creates it; Switch Tab and Close Tab target that same name.</div>}

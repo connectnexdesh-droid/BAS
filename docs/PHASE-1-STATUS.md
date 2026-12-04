@@ -75,7 +75,8 @@
 - [x] Drag and Drop between source/target CSS selectors
 - [x] Clear Field and Press Key actions
 - [x] Scroll Page with direction and distance controls
-- [ ] Native mouse/keyboard input modes and frame/iframe interactions
+- [x] Frame-aware CSS selectors for click, type, select, hover, clear and drag/drop in a selected iframe
+- [ ] Native mouse/keyboard input modes, nested frame chains and frame-aware selector picking
 
 ## Current limitations
 - Failure handling currently supports Stop or Continue; branch-based Try/Catch/Finally and custom recovery handlers are not implemented.
@@ -85,7 +86,7 @@
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2H — Browser Actions:** add a standalone wait-for-navigation trigger, then implement frame/iframe-aware selectors and native input modes.
+**Phase 2H — Browser Actions:** add a standalone wait-for-navigation trigger, nested frame chains, native input modes and checkbox/radio actions.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.

@@ -120,6 +120,13 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
       }
     }
 
+    const frameAwareActions: ActionType[] = ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'dragDrop', 'typeText', 'selectOption'];
+    if (node.data.config.frameSelector !== undefined) {
+      if (!frameAwareActions.includes(node.action) || typeof node.data.config.frameSelector !== 'string' || node.data.config.frameSelector.length > 512) {
+        throw new Error('Frame selector must be text up to 512 characters and is only supported by element actions on node ' + node.id + '.');
+      }
+    }
+
     if (node.action === 'pressKey') {
       const key = node.data.config.key;
       if (typeof key !== 'string' || !key.trim()) throw new Error('Press Key requires a non-empty key value on node ' + node.id + '.');

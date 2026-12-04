@@ -193,8 +193,10 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
           case 'click': {
             const selector = text(node, 'selector').trim();
             if (!selector) throw new Error('Click Element requires a CSS selector.');
-            await performWithNavigationWait(page, node, timeoutMs, emit,
-              () => elementLocator(page, node, selector).click({ timeout: timeoutMs }));
+            const activePage = page;
+            if (!activePage) throw new Error('No active browser tab is available.');
+            await performWithNavigationWait(activePage, node, timeoutMs, emit,
+              () => elementLocator(activePage, node, selector).click({ timeout: timeoutMs }));
             emitLog(emit, 'success', 'Clicked ' + selector, node.id);
             break;
           }
@@ -229,7 +231,9 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
           case 'pressKey': {
             const key = text(node, 'key').trim();
             if (!key) throw new Error('Press Key requires a key name.');
-            await performWithNavigationWait(page, node, timeoutMs, emit, () => page.keyboard.press(key));
+            const activePage = page;
+            if (!activePage) throw new Error('No active browser tab is available.');
+            await performWithNavigationWait(activePage, node, timeoutMs, emit, () => activePage.keyboard.press(key));
             emitLog(emit, 'success', 'Pressed key ' + key + '.', node.id);
             break;
           }
@@ -261,8 +265,10 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             const selector = text(node, 'selector').trim();
             if (!selector) throw new Error('Select Option requires a CSS selector.');
             const value = text(node, 'value');
-            await performWithNavigationWait(page, node, timeoutMs, emit,
-              () => elementLocator(page, node, selector).selectOption(value, { timeout: timeoutMs }));
+            const activePage = page;
+            if (!activePage) throw new Error('No active browser tab is available.');
+            await performWithNavigationWait(activePage, node, timeoutMs, emit,
+              () => elementLocator(activePage, node, selector).selectOption(value, { timeout: timeoutMs }));
             emitLog(emit, 'success', 'Selected option in ' + selector, node.id);
             break;
           }

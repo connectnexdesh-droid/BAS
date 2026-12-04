@@ -2,13 +2,17 @@ import { chromium, type Browser, type BrowserContext, type Dialog, type Page } f
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
-  ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, RETRYABLE_ACTIONS, TIMED_ACTIONS, createId,
+  ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, CONTROL_FLOW_ACTIONS, RETRYABLE_ACTIONS, TIMED_ACTIONS, createId,
   evaluateExpression, formatExpressionValue, interpolateTemplate
 } from '@bas/workflow-core';
 import type { ExpressionValue, RuntimeLog, WorkflowExecutionSettings, WorkflowNodeDefinition, WorkflowVariableDefinition } from '@bas/workflow-core';
 import type { LogEmitter, ProxyLaunchOptions, RuntimeAdapter } from './types';
 import { ExecutionCancelledError, ExecutionTimeoutError } from './execution-control';
 import type { ExecutionControl } from './execution-control';
+
+type RuntimeControlFrame =
+  | { kind: 'if'; parentActive: boolean; condition: boolean; active: boolean; elseSeen: boolean }
+  | { kind: 'switch'; parentActive: boolean; switchValue: ExpressionValue; matched: boolean; defaultSeen: boolean; active: boolean };
 
 function emitLog(emit: LogEmitter, level: RuntimeLog['level'], message: string, nodeId?: string): void {
   emit({ id: createId('log'), timestamp: new Date().toISOString(), level, message, nodeId });
@@ -132,6 +136,8 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
     const variableValues: Record<string, ExpressionValue> = Object.create(null) as Record<string, ExpressionValue>;
     const variablesByName = new Map(variableDefinitions.map((variable) => [variable.name, variable]));
     for (const variable of variableDefinitions) variableValues[variable.name] = variable.initialValue;
+    const controlFrames: RuntimeControlFrame[] = [];
+    const branchIsActive = (): boolean => controlFrames.every((frame) => frame.active);
     const unsubscribeTimeout = control.onTimeout(() => {
       if (context) void context.close().catch(() => undefined);
     });
@@ -204,6 +210,13 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
           await control.checkpoint();
           continue;
         }
+        if (!CONTROL_FLOW_ACTIONS.includes(node.action) && !branchIsActive()) {
+          emitLog(emit, 'info', 'Skipped inactive branch action: ' + node.data.label, node.id);
+          executedNodes += 1;
+          control.markStepCompleted();
+          await control.checkpoint();
+          continue;
+        }
         const timeoutMs = number(node, 'timeoutMs', ACTION_TIMEOUT_DEFAULT_MS);
         const retrySafe = RETRYABLE_ACTIONS.includes(node.action)
           && !(node.action === 'typeText' && text(node, 'inputMode', 'fill') !== 'fill');
@@ -226,6 +239,61 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
           try {
             node = resolveNodeConfig(workflowNode, variableValues);
         switch (node.action) {
+          case 'if': {
+            const parentActive = branchIsActive();
+            const condition = parentActive ? Boolean(evaluateExpression(text(node, 'expression'), variableValues)) : false;
+            controlFrames.push({ kind: 'if', parentActive, condition, active: parentActive && condition, elseSeen: false });
+            emitLog(emit, 'info', parentActive ? 'If condition evaluated to ' + condition + '.' : 'Nested If skipped because its parent branch is inactive.', node.id);
+            break;
+          }
+          case 'else': {
+            const frame = controlFrames[controlFrames.length - 1];
+            if (!frame || frame.kind !== 'if' || frame.elseSeen) throw new Error('Else marker does not match an open If block.');
+            frame.elseSeen = true;
+            frame.active = frame.parentActive && !frame.condition;
+            emitLog(emit, 'info', frame.active ? 'Entering Else branch.' : 'Skipping Else branch.', node.id);
+            break;
+          }
+          case 'endIf': {
+            const frame = controlFrames[controlFrames.length - 1];
+            if (!frame || frame.kind !== 'if') throw new Error('End If marker does not match an open If block.');
+            controlFrames.pop();
+            emitLog(emit, 'info', 'If block completed.', node.id);
+            break;
+          }
+          case 'switch': {
+            const parentActive = branchIsActive();
+            const switchValue = parentActive ? evaluateExpression(text(node, 'expression'), variableValues) : null;
+            controlFrames.push({ kind: 'switch', parentActive, switchValue, matched: false, defaultSeen: false, active: false });
+            emitLog(emit, 'info', parentActive ? 'Switch expression evaluated to ' + formatExpressionValue(switchValue) + '.' : 'Nested Switch skipped because its parent branch is inactive.', node.id);
+            break;
+          }
+          case 'case': {
+            const frame = controlFrames[controlFrames.length - 1];
+            if (!frame || frame.kind !== 'switch' || frame.defaultSeen) throw new Error('Case marker does not match an open Switch block.');
+            const caseValue = frame.parentActive && !frame.matched ? evaluateExpression(text(node, 'expression'), variableValues) : null;
+            const matched = frame.parentActive && !frame.matched && frame.switchValue === caseValue;
+            if (matched) frame.matched = true;
+            frame.active = matched;
+            emitLog(emit, 'info', matched ? 'Switch Case matched: ' + formatExpressionValue(caseValue) + '.' : 'Switch Case did not match.', node.id);
+            break;
+          }
+          case 'defaultCase': {
+            const frame = controlFrames[controlFrames.length - 1];
+            if (!frame || frame.kind !== 'switch' || frame.defaultSeen) throw new Error('Default Case marker does not match an open Switch block.');
+            frame.defaultSeen = true;
+            frame.active = frame.parentActive && !frame.matched;
+            if (frame.active) frame.matched = true;
+            emitLog(emit, 'info', frame.active ? 'Entering Default Case branch.' : 'Skipping Default Case branch.', node.id);
+            break;
+          }
+          case 'endSwitch': {
+            const frame = controlFrames[controlFrames.length - 1];
+            if (!frame || frame.kind !== 'switch') throw new Error('End Switch marker does not match an open Switch block.');
+            controlFrames.pop();
+            emitLog(emit, 'info', 'Switch block completed.', node.id);
+            break;
+          }
           case 'start':
             emitLog(emit, 'success', 'Workflow started.', node.id);
             break;
@@ -706,6 +774,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
 
             failedNodes += 1;
             control.markNodeFailed();
+            if (CONTROL_FLOW_ACTIONS.includes(node.action)) throw error;
             const nodePolicy = node.data.config.onError;
             const failureMode = nodePolicy === 'stop' || nodePolicy === 'continue'
               ? nodePolicy

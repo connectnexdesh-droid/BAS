@@ -3,7 +3,7 @@ import { ReactFlow,
   addEdge, Background, BackgroundVariant, Controls, MiniMap, MarkerType,
   useEdgesState, useNodesState, type Connection, type Edge, type Node
 } from '@xyflow/react';
-import { Play, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, PanelTopClose } from 'lucide-react';
+import { Play, Pause, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, PanelTopClose } from 'lucide-react';
 import {
   createDefaultWorkflow, createWorkflowNode, getExecutionOrder,
   type ActionType, type ExecutionTarget, type RuntimeLog,
@@ -67,12 +67,38 @@ export default function App() {
   const [recordingBusy, setRecordingBusy] = useState(false);
   const [recordedActions, setRecordedActions] = useState<RecordedAction[]>([]);
   const [recordingTabs, setRecordingTabs] = useState<RecorderTab[]>([]);
+  const [paused, setPaused] = useState(false);
+  const runIdRef = useRef<string | null>(null);
+  const completedRunIdsRef = useRef(new Set<string>());
 
 
   const selected = nodes.find((node) => node.id === selectedId);
   const nodeTypes = useMemo(() => ({}), []);
 
   useEffect(() => window.bas.automation.onLog((entry) => setLogs((current) => [...current, entry])), []);
+
+  useEffect(() => window.bas.automation.onState(({ runId, state }) => {
+    if (runIdRef.current && runIdRef.current !== runId) return;
+    runIdRef.current = runId;
+    setRunning(state === 'running' || state === 'paused' || state === 'stopping');
+    setPaused(state === 'paused');
+    if (state === 'running') setStatus('Automation running...');
+    if (state === 'paused') setStatus('Automation paused between browser actions.');
+    if (state === 'stopping') setStatus('Stopping after the current browser action...');
+  }), []);
+
+  useEffect(() => window.bas.automation.onResult((result) => {
+    completedRunIdsRef.current.add(result.runId);
+    if (runIdRef.current && runIdRef.current !== result.runId) return;
+    runIdRef.current = null;
+    setRunning(false);
+    setPaused(false);
+    setStatus(result.status === 'completed'
+      ? 'Completed: ' + result.executedNodes + ' node(s)'
+      : result.status === 'cancelled'
+        ? 'Stopped after ' + result.executedNodes + ' completed action(s).'
+        : 'Execution failed: ' + (result.error ?? 'Unknown error'));
+  }), []);
 
   useEffect(() => window.bas.recorder.onAction((action) => {
     setRecordedActions((items) => [...items, action]);
@@ -271,16 +297,48 @@ export default function App() {
     if (running || recording || recordingBusy) return;
     setLogs([]);
     setRunning(true);
+    setPaused(false);
     setStatus('Starting ' + target + ' runtime...');
     try {
-      const result = await window.bas.automation.run(currentWorkflow(), target);
-      setStatus(result.status === 'completed'
-        ? 'Completed: ' + result.executedNodes + ' node(s)'
-        : 'Execution failed: ' + (result.error ?? 'Unknown error'));
+      const started = await window.bas.automation.start(currentWorkflow(), target);
+      if (completedRunIdsRef.current.has(started.runId)) return;
+      runIdRef.current = started.runId;
+      setRunning(true);
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Execution failed.');
-    } finally {
+      runIdRef.current = null;
       setRunning(false);
+      setPaused(false);
+      setStatus(error instanceof Error ? error.message : 'Execution failed to start.');
+    }
+  };
+
+  const pauseExecution = async () => {
+    const runId = runIdRef.current;
+    if (!runId || !running || paused) return;
+    try {
+      await window.bas.automation.pause(runId);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not pause execution.');
+    }
+  };
+
+  const resumeExecution = async () => {
+    const runId = runIdRef.current;
+    if (!runId || !running || !paused) return;
+    try {
+      await window.bas.automation.resume(runId);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not resume execution.');
+    }
+  };
+
+  const stopExecution = async () => {
+    const runId = runIdRef.current;
+    if (!runId || !running) return;
+    try {
+      await window.bas.automation.stop(runId);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not stop execution.');
     }
   };
 
@@ -311,6 +369,9 @@ export default function App() {
           </select>
           <button className="secondary" onClick={load}><FolderOpen size={15} /> Open</button>
           <button className="secondary" onClick={save}><Save size={15} /> Save</button>
+          {running && !paused && <button className="secondary" onClick={() => void pauseExecution()}><Pause size={14} /> Pause</button>}
+          {running && paused && <button className="secondary" onClick={() => void resumeExecution()}><Play size={14} /> Resume</button>}
+          {running && <button className="secondary" onClick={() => void stopExecution()}><Square size={13} /> Stop</button>}
           <button className="run" onClick={run} disabled={running || recording || recordingBusy}><Play size={14} fill="currentColor" /> {running ? 'Running...' : 'Run workflow'}</button>
         </div>
       </header>
@@ -399,7 +460,7 @@ export default function App() {
         </aside>
 
         <section className="console">
-          <div className="panel-title">EXECUTION LOGS <button onClick={() => setLogs([])}>Clear</button>{running && <span className="live">● RUNNING</span>}</div>
+          <div className="panel-title">EXECUTION LOGS <button onClick={() => setLogs([])}>Clear</button>{paused ? <span className="live">Ⅱ PAUSED</span> : running && <span className="live">● RUNNING</span>}</div>
           <div className="log-list">
             {logs.length === 0 ? <div className="empty">Run your workflow to see browser execution output.</div> : logs.map((entry) => (
               <div className={'log ' + entry.level} key={entry.id}>

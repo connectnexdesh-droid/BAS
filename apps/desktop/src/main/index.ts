@@ -5,8 +5,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deserializeWorkflow, validateWorkflow } from '@bas/workflow-core';
-import type { ExecutionTarget, RecordedAction, RecorderTab, WorkflowDefinition } from '@bas/workflow-core';
-import { WorkflowRunner } from '@bas/browser-engine';
+import type { ExecutionResult, ExecutionStateEvent, ExecutionTarget, RecordedAction, RecorderTab, WorkflowDefinition } from '@bas/workflow-core';
+import { ExecutionControl, WorkflowRunner } from '@bas/browser-engine';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 let mainWindow: BrowserWindow | null = null;
@@ -26,6 +26,7 @@ interface RecorderSession {
   nextTabNumber: number;
 }
 let activeRecorder: RecorderSession | null = null;
+const activeExecutions = new Map<string, { control: ExecutionControl; senderId: number }>();
 
 const recorderInitScript = String.raw`
 (() => {
@@ -232,6 +233,15 @@ function attachRecorderPage(session: RecorderSession, page: Page, recordCreation
 }
 function safeName(value: string): string {
   return Array.from(value).map((char) => '<>:"/\\|?*'.includes(char) || char.charCodeAt(0) < 32 ? '-' : char).join('').trim().slice(0, 80) || 'workflow';
+}
+
+function requireOwnedExecution(senderId: number, runIdInput: unknown): ExecutionControl {
+  const runId = typeof runIdInput === 'string' ? runIdInput : '';
+  const active = activeExecutions.get(runId);
+  if (!active || active.senderId !== senderId) {
+    throw new Error('The requested execution was not found for this application window.');
+  }
+  return active.control;
 }
 
 function createWindow(): void {
@@ -470,14 +480,84 @@ function registerIpc(): void {
     });
   });
 
-  ipcMain.handle('automation:run', async (event, workflow: WorkflowDefinition, target: ExecutionTarget = 'local') => {
+  ipcMain.handle('automation:start', async (event, workflow: WorkflowDefinition, target: ExecutionTarget = 'local') => {
     validateWorkflow(workflow);
     if (target !== 'local' && target !== 'cloud') throw new Error('Unsupported execution target.');
 
-    const runner = new WorkflowRunner(path.join(app.getPath('pictures'), 'BAS Studio'));
-    return runner.run(workflow, target, (entry) => {
-      if (!event.sender.isDestroyed()) event.sender.send('automation:log', entry);
+    const control = new ExecutionControl();
+    const sender = event.sender;
+    activeExecutions.set(control.runId, { control, senderId: sender.id });
+    control.onState((state) => {
+      const update: ExecutionStateEvent = { runId: control.runId, state };
+      try {
+        if (!sender.isDestroyed()) sender.send('automation:state', update);
+      } catch {
+        control.stop();
+      }
     });
+
+    const onSenderDestroyed = () => {
+      control.stop();
+      activeExecutions.delete(control.runId);
+    };
+    sender.once('destroyed', onSenderDestroyed);
+
+    const runner = new WorkflowRunner(path.join(app.getPath('pictures'), 'BAS Studio'));
+    const startedAt = new Date().toISOString();
+    void runner.run(workflow, target, (entry) => {
+      try {
+        if (!sender.isDestroyed()) sender.send('automation:log', entry);
+      } catch {
+        control.stop();
+      }
+    }, control).then((result) => {
+      const active = activeExecutions.get(control.runId);
+      if (active?.control === control) activeExecutions.delete(control.runId);
+      sender.removeListener('destroyed', onSenderDestroyed);
+      try {
+        if (!sender.isDestroyed()) sender.send('automation:result', result);
+      } catch {
+        // The renderer may have closed while the run was finishing.
+      }
+    }).catch((error) => {
+      control.fail();
+      activeExecutions.delete(control.runId);
+      sender.removeListener('destroyed', onSenderDestroyed);
+      const result: ExecutionResult = {
+        runId: control.runId,
+        status: control.state === 'cancelled' ? 'cancelled' : 'failed',
+        startedAt,
+        finishedAt: new Date().toISOString(),
+        executedNodes: control.executedNodes,
+        screenshotPaths: [],
+        ...(control.state === 'cancelled' ? {} : { error: error instanceof Error ? error.message : String(error) })
+      };
+      try {
+        if (!sender.isDestroyed()) sender.send('automation:result', result);
+      } catch {
+        // The renderer may have closed while the run was finishing.
+      }
+    });
+
+    return { runId: control.runId };
+  });
+
+  ipcMain.handle('automation:pause', async (event, runId: unknown) => {
+    const control = requireOwnedExecution(event.sender.id, runId);
+    control.pause();
+    return control.state;
+  });
+
+  ipcMain.handle('automation:resume', async (event, runId: unknown) => {
+    const control = requireOwnedExecution(event.sender.id, runId);
+    control.resume();
+    return control.state;
+  });
+
+  ipcMain.handle('automation:stop', async (event, runId: unknown) => {
+    const control = requireOwnedExecution(event.sender.id, runId);
+    control.stop();
+    return control.state;
   });
 }
 
@@ -489,6 +569,8 @@ app.whenReady().then(() => {
   });
 });
 app.on('before-quit', () => {
+  for (const { control } of activeExecutions.values()) control.stop();
+  activeExecutions.clear();
   const session = activeRecorder;
   activeRecorder = null;
   if (session) {

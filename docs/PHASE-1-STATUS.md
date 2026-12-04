@@ -25,6 +25,15 @@
 - [x] Keep the proxy launch adapter seam for future per-thread workflow proxy support
 - [ ] Run Windows typecheck/build and manual smoke tests
 
+## Phase 2F — Execution controls
+- [x] Asynchronous run sessions with stable run IDs
+- [x] Live run-state notifications
+- [x] Pause/resume between browser actions
+- [x] Stop after the active Playwright action settles
+- [x] Per-window execution ownership checks
+- [ ] Per-action/workflow timeout and retry policies
+- [ ] Step debugging, persistent history and crash recovery
+
 ## Current limitations
 - The workflow runner supports only a single sequential path.
 - Conditions, loops, variables, functions, resources and multithreading are not implemented yet.

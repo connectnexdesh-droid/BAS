@@ -52,7 +52,8 @@ The target editor is scenario/action-centric, with an optional graph view. Users
 - Cloud execution is an explicit adapter stub and returns a clear not-configured error.
 - Supported actions: Start, Open URL, Click, Type Text, Select Option, New Tab, Switch Tab, Close Tab, Wait, Screenshot and Log.
 - The current runner executes one validated sequential path.
-- Execution cancellation, pause/resume, retry, conditions, loops, variables and multithreading are future work.
+- Pause and resume take effect at safe action boundaries; stop finishes the current Playwright action, then closes the session.
+- Per-action timeouts, retry/recovery, conditions, loops, variables and multithreading are future work.
 
 ## Product scope exclusions
 

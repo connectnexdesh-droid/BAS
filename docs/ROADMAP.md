@@ -77,16 +77,23 @@ The current runner supports only a single sequential path and a small action set
 
 ### Phase 2F — Reliable execution runtime
 
-- Start, pause, resume, stop and cancel an execution.
-- Run one action / step over / restart from a selected step.
-- Execution state machine and safe cancellation.
-- Per-action timeout, workflow timeout and retry policy.
-- Try/catch, failure routing and configurable recovery.
-- Browser crash detection and worker restart.
-- Network interruption handling.
-- Per-thread logs, screenshots and error details.
-- Execution queue and run history.
-- Emergency stop for all local workers.
+**Status: In progress — core run controls implemented; recovery features remain.**
+
+- [x] Start a workflow as an asynchronous execution session.
+- [x] Live execution state events and run IDs.
+- [x] Pause and resume at safe browser-action boundaries.
+- [x] Stop/cancel after the current Playwright action settles.
+- [x] Per-run ownership checks so one renderer window cannot control another window's execution.
+- [x] Responsive, pause-aware Wait action.
+- [x] Browser context cleanup after completion, failure or cancellation.
+- [ ] Run one action / step over / restart from a selected step.
+- [ ] Per-action timeout, workflow timeout and retry policy.
+- [ ] Try/catch, failure routing and configurable recovery.
+- [ ] Browser crash detection and worker restart.
+- [ ] Network interruption handling.
+- [ ] Execution queue, persistent run history and emergency stop for all workers.
+
+**Current stop semantics:** Playwright operations already in progress are allowed to settle (subject to their existing timeouts). Pause/stop are applied at the next safe action boundary; the browser context is then closed.
 
 **Exit criteria:** an execution can be paused, resumed, cancelled and recovered without corrupting the project or leaving browser processes orphaned.
 

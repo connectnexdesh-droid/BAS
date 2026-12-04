@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import type { ExecutionResult, ExecutionTarget, RecordedAction, RecorderTab, RuntimeLog, WorkflowDefinition } from '@bas/workflow-core';
+import type { ExecutionResult, ExecutionState, ExecutionStateEvent, ExecutionTarget, RecordedAction, RecorderTab, RuntimeLog, WorkflowDefinition } from '@bas/workflow-core';
 
 const api = {
   workflows: {
@@ -31,8 +31,21 @@ const api = {
     }
   },
   automation: {
-    run: (workflow: WorkflowDefinition, target: ExecutionTarget = 'local'): Promise<ExecutionResult> =>
-      ipcRenderer.invoke('automation:run', workflow, target),
+    start: (workflow: WorkflowDefinition, target: ExecutionTarget = 'local'): Promise<{ runId: string }> =>
+      ipcRenderer.invoke('automation:start', workflow, target),
+    pause: (runId: string): Promise<ExecutionState> => ipcRenderer.invoke('automation:pause', runId),
+    resume: (runId: string): Promise<ExecutionState> => ipcRenderer.invoke('automation:resume', runId),
+    stop: (runId: string): Promise<ExecutionState> => ipcRenderer.invoke('automation:stop', runId),
+    onState: (callback: (event: ExecutionStateEvent) => void): (() => void) => {
+      const listener = (_event: IpcRendererEvent, event: ExecutionStateEvent) => callback(event);
+      ipcRenderer.on('automation:state', listener);
+      return () => ipcRenderer.removeListener('automation:state', listener);
+    },
+    onResult: (callback: (result: ExecutionResult) => void): (() => void) => {
+      const listener = (_event: IpcRendererEvent, result: ExecutionResult) => callback(result);
+      ipcRenderer.on('automation:result', listener);
+      return () => ipcRenderer.removeListener('automation:result', listener);
+    },
     onLog: (callback: (entry: RuntimeLog) => void): (() => void) => {
       const listener = (_event: IpcRendererEvent, entry: RuntimeLog) => callback(entry);
       ipcRenderer.on('automation:log', listener);

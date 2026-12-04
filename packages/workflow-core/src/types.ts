@@ -17,6 +17,12 @@ export interface RecordedAction {
 }
 export type ExecutionTarget = 'local' | 'cloud';
 export type LogLevel = 'info' | 'success' | 'warning' | 'error';
+export type ExecutionState = 'idle' | 'running' | 'paused' | 'stopping' | 'completed' | 'failed' | 'cancelled';
+
+export interface ExecutionStateEvent {
+  runId: string;
+  state: ExecutionState;
+}
 
 
 export interface WorkflowNodeDefinition {
@@ -48,7 +54,7 @@ export interface RuntimeLog {
 
 export interface ExecutionResult {
   runId: string;
-  status: 'completed' | 'failed';
+  status: 'completed' | 'failed' | 'cancelled';
   startedAt: string;
   finishedAt: string;
   executedNodes: number;

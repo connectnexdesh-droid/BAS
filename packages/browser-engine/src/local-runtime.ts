@@ -4,6 +4,8 @@ import path from 'node:path';
 import { createId } from '@bas/workflow-core';
 import type { RuntimeLog, WorkflowNodeDefinition } from '@bas/workflow-core';
 import type { LogEmitter, ProxyLaunchOptions, RuntimeAdapter } from './types';
+import { ExecutionCancelledError } from './execution-control';
+import type { ExecutionControl } from './execution-control';
 
 function emitLog(emit: LogEmitter, level: RuntimeLog['level'], message: string, nodeId?: string): void {
   emit({ id: createId('log'), timestamp: new Date().toISOString(), level, message, nodeId });
@@ -23,7 +25,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
     private readonly proxy?: ProxyLaunchOptions
   ) {}
 
-  async run(nodes: WorkflowNodeDefinition[], emit: LogEmitter): Promise<{ executedNodes: number; screenshotPaths: string[] }> {
+  async run(nodes: WorkflowNodeDefinition[], emit: LogEmitter, control: ExecutionControl): Promise<{ executedNodes: number; screenshotPaths: string[] }> {
     let browser: Browser | undefined;
     let context: BrowserContext | undefined;
     let page: Page | undefined;
@@ -67,6 +69,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
       });
 
       for (const node of nodes) {
+        await control.checkpoint();
         emitLog(emit, 'info', 'Running: ' + node.data.label, node.id);
         switch (node.action) {
           case 'start':
@@ -150,7 +153,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
           }
           case 'wait': {
             const ms = Math.max(0, Math.min(60000, number(node, 'durationMs', 1000)));
-            await page.waitForTimeout(ms);
+            await control.delay(ms);
             emitLog(emit, 'success', 'Waited ' + ms + ' ms.', node.id);
             break;
           }
@@ -169,11 +172,17 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             throw new Error('Unsupported action: ' + String(node.action));
         }
         executedNodes += 1;
+        control.markStepCompleted();
+        await control.checkpoint();
       }
       emitLog(emit, 'success', 'Workflow completed. ' + executedNodes + ' node(s) executed.');
       return { executedNodes, screenshotPaths };
     } catch (error) {
-      emitLog(emit, 'error', error instanceof Error ? error.message : String(error));
+      if (error instanceof ExecutionCancelledError) {
+        emitLog(emit, 'info', 'Stop requested. The current browser session is closing.');
+      } else {
+        emitLog(emit, 'error', error instanceof Error ? error.message : String(error));
+      }
       throw error;
     } finally {
       if (context) await context.close().catch(() => undefined);

@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import type { ExecutionResult, ExecutionTarget, RecordedAction, RecorderTab, RuntimeLog, WorkflowDefinition } from '@bas/workflow-core';
+import type { ExecutionResult, ExecutionState, ExecutionStateEvent, ExecutionTarget, RecordedAction, RecorderTab, RuntimeLog, WorkflowDefinition } from '@bas/workflow-core';
 
 declare global {
   interface Window {
@@ -21,7 +21,12 @@ declare global {
         onAction(callback: (action: RecordedAction) => void): () => void;
       };
       automation: {
-        run(workflow: WorkflowDefinition, target?: ExecutionTarget): Promise<ExecutionResult>;
+        start(workflow: WorkflowDefinition, target?: ExecutionTarget): Promise<{ runId: string }>;
+        pause(runId: string): Promise<ExecutionState>;
+        resume(runId: string): Promise<ExecutionState>;
+        stop(runId: string): Promise<ExecutionState>;
+        onState(callback: (event: ExecutionStateEvent) => void): () => void;
+        onResult(callback: (result: ExecutionResult) => void): () => void;
         onLog(callback: (entry: RuntimeLog) => void): () => void;
       };
     };

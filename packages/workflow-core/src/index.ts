@@ -162,8 +162,15 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
 
     const frameAwareActions: ActionType[] = ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'dragDrop', 'typeText', 'selectOption', 'waitForElement'];
     if (node.data.config.frameSelector !== undefined) {
-      if (!frameAwareActions.includes(node.action) || typeof node.data.config.frameSelector !== 'string' || node.data.config.frameSelector.length > 512) {
-        throw new Error('Frame selector must be text up to 512 characters and is only supported by element actions on node ' + node.id + '.');
+      const frameSelector = node.data.config.frameSelector;
+      if (!frameAwareActions.includes(node.action) || typeof frameSelector !== 'string' || frameSelector.length > 512) {
+        throw new Error('Frame selector chain must be text up to 512 characters and is only supported by element actions on node ' + node.id + '.');
+      }
+      if (frameSelector.trim()) {
+        const frameSelectors = frameSelector.split('||').map((item) => item.trim());
+        if (frameSelectors.length > 8 || frameSelectors.some((item) => item.length === 0)) {
+          throw new Error('Frame selector chain must contain 1 to 8 non-empty CSS selectors separated by || on node ' + node.id + '.');
+        }
       }
     }
 

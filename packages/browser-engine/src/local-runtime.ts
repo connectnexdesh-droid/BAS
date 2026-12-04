@@ -23,9 +23,19 @@ function number(node: WorkflowNodeDefinition, key: string, fallback: number): nu
 
 function elementLocator(page: Page, node: WorkflowNodeDefinition, selector: string) {
   const frameSelector = text(node, 'frameSelector').trim();
-  return frameSelector
-    ? page.frameLocator(frameSelector).locator(selector).first()
-    : page.locator(selector).first();
+  if (!frameSelector) return page.locator(selector).first();
+
+  const frameSelectors = frameSelector.split('||').map((item) => item.trim());
+  if (frameSelectors.length > 8 || frameSelectors.some((item) => item.length === 0)) {
+    throw new Error('Frame selector chain must contain 1 to 8 non-empty CSS selectors separated by ||.');
+  }
+  const [firstFrameSelector, ...nestedFrameSelectors] = frameSelectors;
+  if (!firstFrameSelector) throw new Error('Frame selector chain is empty.');
+  let frame = page.frameLocator(firstFrameSelector);
+  for (const nestedFrameSelector of nestedFrameSelectors) {
+    frame = frame.frameLocator(nestedFrameSelector);
+  }
+  return frame.locator(selector).first();
 }
 
 async function performWithNavigationWait(

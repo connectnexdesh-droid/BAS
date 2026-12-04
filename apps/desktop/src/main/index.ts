@@ -18,7 +18,7 @@ interface RecorderSession {
   send: (action: RecordedAction) => void;
   attachedPages: WeakSet<Page>;
   lastInteractionAt: number;
-  sendSelector: (selector: string) => void;
+  sendSelector: (selection: { selector: string; frameSelector: string }) => void;
   sendTabs: (tabs: RecorderTab[]) => void;
   tabIds: Map<Page, string>;
   tabNames: Map<Page, string>;
@@ -27,6 +27,112 @@ interface RecorderSession {
 }
 let activeRecorder: RecorderSession | null = null;
 const activeExecutions = new Map<string, { control: ExecutionControl; senderId: number }>();
+
+function parseFrameSelectorChain(input: unknown): string[] {
+  if (input === undefined || input === null || input === '') return [];
+  if (typeof input !== 'string' || input.length > 512) {
+    throw new Error('Frame selector chain must be text up to 512 characters.');
+  }
+  const selectors = input.split('||').map((item) => item.trim());
+  if (selectors.length > 8 || selectors.some((item) => item.length === 0)) {
+    throw new Error('Frame selector chain must contain 1 to 8 non-empty CSS selectors separated by ||.');
+  }
+  return selectors;
+}
+
+function startSelectorPicker(frameSelectorChain: string): void {
+  const pickerWindow = window as Window & {
+    __basPickSelector?: (selector: string, frameSelector: string) => void;
+    __basPickingSelector?: boolean;
+    __basPickerCleanup?: () => void;
+  };
+  pickerWindow.__basPickerCleanup?.();
+  pickerWindow.__basPickingSelector = true;
+
+  const selectorFor = (element: Element): string => {
+    if (element.id) {
+      const idSelector = '#' + CSS.escape(element.id);
+      try {
+        if (document.querySelectorAll(idSelector).length === 1) return idSelector;
+      } catch {}
+    }
+    const tag = element.tagName.toLowerCase();
+    for (const attribute of ['data-testid', 'name', 'aria-label']) {
+      const value = element.getAttribute(attribute);
+      if (!value) continue;
+      const escaped = value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+      const candidate = tag + '[' + attribute + '="' + escaped + '"]';
+      try {
+        if (document.querySelectorAll(candidate).length === 1) return candidate;
+      } catch {}
+    }
+    const parts: string[] = [];
+    let current: Element | null = element;
+    while (current && current.nodeType === 1 && parts.length < 8) {
+      let part = current.tagName.toLowerCase();
+      const parent = current.parentElement;
+      if (parent) {
+        const siblings = Array.from(parent.children).filter((child) => child.tagName === current?.tagName);
+        if (siblings.length > 1) part += ':nth-of-type(' + (siblings.indexOf(current) + 1) + ')';
+      }
+      parts.unshift(part);
+      const candidate = parts.join(' > ');
+      try {
+        if (document.querySelectorAll(candidate).length === 1) return candidate;
+      } catch {}
+      current = parent;
+    }
+    return parts.join(' > ');
+  };
+
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;z-index:2147483646;pointer-events:none;border:2px solid #4388ff;background:rgba(67,136,255,.13);border-radius:3px;left:0;top:0;width:0;height:0;';
+  const hint = document.createElement('div');
+  hint.textContent = 'Click to select · Esc to cancel';
+  hint.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;padding:6px 9px;border-radius:5px;background:#14233a;color:#fff;border:1px solid #6b9df0;font:12px Segoe UI,Arial,sans-serif;box-shadow:0 3px 12px #0005;';
+  document.documentElement.append(overlay, hint);
+
+  const cleanup = () => {
+    document.removeEventListener('mousemove', onMove, true);
+    document.removeEventListener('click', onClick, true);
+    document.removeEventListener('keydown', onKeyDown, true);
+    overlay.remove();
+    hint.remove();
+    pickerWindow.__basPickingSelector = false;
+    delete pickerWindow.__basPickerCleanup;
+  };
+  const onMove = (event: MouseEvent) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const rect = target.getBoundingClientRect();
+    overlay.style.left = rect.left + 'px';
+    overlay.style.top = rect.top + 'px';
+    overlay.style.width = rect.width + 'px';
+    overlay.style.height = rect.height + 'px';
+    hint.style.left = Math.max(8, Math.min(window.innerWidth - 230, rect.left)) + 'px';
+    hint.style.top = Math.max(8, rect.top - 32) + 'px';
+  };
+  const onClick = (event: MouseEvent) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    const selector = selectorFor(target);
+    cleanup();
+    if (selector) pickerWindow.__basPickSelector?.(selector, frameSelectorChain);
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    cleanup();
+  };
+
+  pickerWindow.__basPickerCleanup = cleanup;
+  document.addEventListener('mousemove', onMove, true);
+  document.addEventListener('click', onClick, true);
+  document.addEventListener('keydown', onKeyDown, true);
+}
 
 const recorderInitScript = String.raw`
 (() => {
@@ -345,9 +451,15 @@ function registerIpc(): void {
         session.lastInteractionAt = Date.now();
         emitRecordedAction(session, action);
       });
-      await context.exposeBinding('__basPickSelector', (_source, selector: unknown) => {
+      await context.exposeBinding('__basPickSelector', (_source, selector: unknown, frameSelector: unknown) => {
         if (activeRecorder !== session || typeof selector !== 'string' || selector.length > 500) return;
-        session.sendSelector(selector);
+        if (typeof frameSelector !== 'string' || frameSelector.length > 512) return;
+        try {
+          parseFrameSelectorChain(frameSelector);
+        } catch {
+          return;
+        }
+        session.sendSelector({ selector, frameSelector });
       });
       await context.exposeBinding('__basTabFocused', (source) => {
         if (activeRecorder !== session || !source.page) return;
@@ -437,70 +549,22 @@ function registerIpc(): void {
     return publishRecorderTabs(session);
   });
 
-  ipcMain.handle('recorder:pick-selector', async () => {
+  ipcMain.handle('recorder:pick-selector', async (_event, frameSelectorInput?: unknown) => {
     const session = activeRecorder;
     if (!session) throw new Error('Start browser recording before using the selector picker.');
     const page = session.context.pages().find((item) => session.tabIds.get(item) === session.activeTabId) ?? session.context.pages()[0];
     if (!page) throw new Error('The recording browser has no active page.');
+    const frameSelectors = parseFrameSelectorChain(frameSelectorInput);
     await page.bringToFront();
-    await page.evaluate(() => {
-      const pickerWindow = window as Window & {
-        __basGetSelector?: (element: Element) => string;
-        __basPickSelector?: (selector: string) => void;
-        __basPickingSelector?: boolean;
-        __basPickerCleanup?: () => void;
-      };
-      pickerWindow.__basPickerCleanup?.();
-      pickerWindow.__basPickingSelector = true;
-
-      const overlay = document.createElement('div');
-      overlay.style.cssText = 'position:fixed;z-index:2147483646;pointer-events:none;border:2px solid #4388ff;background:rgba(67,136,255,.13);border-radius:3px;left:0;top:0;width:0;height:0;';
-      const hint = document.createElement('div');
-      hint.textContent = 'Click to select · Esc to cancel';
-      hint.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;padding:6px 9px;border-radius:5px;background:#14233a;color:#fff;border:1px solid #6b9df0;font:12px Segoe UI,Arial,sans-serif;box-shadow:0 3px 12px #0005;';
-      document.documentElement.append(overlay, hint);
-
-      const cleanup = () => {
-        document.removeEventListener('mousemove', onMove, true);
-        document.removeEventListener('click', onClick, true);
-        document.removeEventListener('keydown', onKeyDown, true);
-        overlay.remove();
-        hint.remove();
-        pickerWindow.__basPickingSelector = false;
-        delete pickerWindow.__basPickerCleanup;
-      };
-      const onMove = (event: MouseEvent) => {
-        const target = event.target;
-        if (!(target instanceof Element)) return;
-        const rect = target.getBoundingClientRect();
-        overlay.style.left = rect.left + 'px';
-        overlay.style.top = rect.top + 'px';
-        overlay.style.width = rect.width + 'px';
-        overlay.style.height = rect.height + 'px';
-        hint.style.left = Math.max(8, Math.min(window.innerWidth - 230, rect.left)) + 'px';
-        hint.style.top = Math.max(8, rect.top - 32) + 'px';
-      };
-      const onClick = (event: MouseEvent) => {
-        const target = event.target;
-        if (!(target instanceof Element)) return;
-        event.preventDefault();
-        event.stopPropagation();
-        event.stopImmediatePropagation();
-        const selector = pickerWindow.__basGetSelector?.(target);
-        cleanup();
-        if (selector) pickerWindow.__basPickSelector?.(selector);
-      };
-      const onKeyDown = (event: KeyboardEvent) => {
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        cleanup();
-      };
-
-      pickerWindow.__basPickerCleanup = cleanup;
-      document.addEventListener('mousemove', onMove, true);
-      document.addEventListener('click', onClick, true);
-      document.addEventListener('keydown', onKeyDown, true);
-    });
+    let targetFrame = page.mainFrame();
+    for (const frameSelector of frameSelectors) {
+      const frameElement = await targetFrame.locator(frameSelector).first().elementHandle({ timeout: 5_000 });
+      if (!frameElement) throw new Error('Could not find iframe matching: ' + frameSelector);
+      const childFrame = await frameElement.contentFrame();
+      if (!childFrame) throw new Error('The selected element is not an attached iframe: ' + frameSelector);
+      targetFrame = childFrame;
+    }
+    await targetFrame.evaluate(startSelectorPicker, frameSelectors.join(' || '));
   });
 
   ipcMain.handle('automation:start', async (event, workflow: WorkflowDefinition, target: ExecutionTarget = 'local', startAtNodeId?: unknown, endAtNodeId?: unknown) => {

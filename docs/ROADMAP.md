@@ -150,7 +150,7 @@ The current runner supports only a single sequential path and a small action set
 - [x] Frame-aware CSS element targeting inside a selected iframe for click, type, select, hover, clear and drag/drop.
 - Tabs and windows.
 - [x] Nested iframe chains using ordered CSS selectors, with validation and an eight-level safety limit.
-- [ ] Frame-aware visual selector picking.
+- [x] Frame-aware visual selector picking inside the selected iframe chain.
 - [x] File upload through a selected local file and CSS file-input selector.
 - [x] Download triggered by a selected element and saved to a chosen destination.
 - [x] Native Windows file-open and save dialogs exposed through a restricted preload bridge.

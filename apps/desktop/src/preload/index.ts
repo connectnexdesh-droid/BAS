@@ -13,7 +13,7 @@ const api = {
   recorder: {
     start: (): Promise<{ started: boolean }> => ipcRenderer.invoke('recorder:start'),
     stop: (): Promise<RecordedAction[]> => ipcRenderer.invoke('recorder:stop'),
-    pickSelector: (): Promise<void> => ipcRenderer.invoke('recorder:pick-selector'),
+    pickSelector: (frameSelectorChain = ''): Promise<void> => ipcRenderer.invoke('recorder:pick-selector', frameSelectorChain),
     tabs: (): Promise<RecorderTab[]> => ipcRenderer.invoke('recorder:tabs'),
     newTab: (): Promise<RecorderTab[]> => ipcRenderer.invoke('recorder:new-tab'),
     activateTab: (tabId: string): Promise<RecorderTab[]> => ipcRenderer.invoke('recorder:activate-tab', tabId),
@@ -23,8 +23,8 @@ const api = {
       ipcRenderer.on('recorder:tabs', listener);
       return () => ipcRenderer.removeListener('recorder:tabs', listener);
     },
-    onSelector: (callback: (selector: string) => void): (() => void) => {
-      const listener = (_event: IpcRendererEvent, selector: string) => callback(selector);
+    onSelector: (callback: (selection: { selector: string; frameSelector: string }) => void): (() => void) => {
+      const listener = (_event: IpcRendererEvent, selection: { selector: string; frameSelector: string }) => callback(selection);
       ipcRenderer.on('recorder:selector', listener);
       return () => ipcRenderer.removeListener('recorder:selector', listener);
     },

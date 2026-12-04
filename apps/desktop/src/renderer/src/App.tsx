@@ -151,16 +151,18 @@ export default function App() {
 
   useEffect(() => window.bas.recorder.onTabs((tabs) => setRecordingTabs(tabs)), []);
 
-  useEffect(() => window.bas.recorder.onSelector((selector) => {
+  useEffect(() => window.bas.recorder.onSelector((selection) => {
     const targetId = selectedIdRef.current;
     if (!targetId) {
       setStatus('Selector captured. Select a workflow node before picking its selector.');
       return;
     }
     setNodes((items) => items.map((node) => node.id === targetId
-      ? { ...node, data: { ...node.data, config: { ...node.data.config, selector } } }
+      ? { ...node, data: { ...node.data, config: { ...node.data.config, selector: selection.selector, frameSelector: selection.frameSelector } } }
       : node));
-    setStatus('CSS selector captured and applied to the selected node.');
+    setStatus(selection.frameSelector
+      ? 'CSS selector and iframe chain captured and applied to the selected action.'
+      : 'CSS selector captured and applied to the selected action.');
   }), []);
 
   const currentWorkflow = useCallback(
@@ -592,7 +594,7 @@ export default function App() {
       return;
     }
     try {
-      await window.bas.recorder.pickSelector();
+      await window.bas.recorder.pickSelector(String(selected?.data.config.frameSelector ?? ''));
       setStatus('Selector picker active. Click the desired element in Chromium, or press Escape to cancel.');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Could not start selector picker.');
@@ -1025,7 +1027,7 @@ export default function App() {
                   </select>
                   : configField === 'sourceSelector' || configField === 'selector' ? <div className="selector-field-row">
                     <input type="text" value={String(selected.data.config[configField] ?? '')} onChange={(event) => updateSelected(configField, event.target.value)} />
-                    <button type="button" className="pick-selector-button" onClick={() => void pickSelector()} disabled={!recording || recordingBusy || Boolean(String(selected.data.config.frameSelector ?? '').trim())} title={String(selected.data.config.frameSelector ?? '').trim() ? 'Selector picker currently targets the main page only.' : 'Pick a selector from the recorded page'}>Pick</button>
+                    <button type="button" className="pick-selector-button" onClick={() => void pickSelector()} disabled={!recording || recordingBusy} title={String(selected.data.config.frameSelector ?? '').trim() ? 'Pick a selector inside the configured iframe chain' : 'Pick a selector from the recorded page'}>Pick</button>
                   </div>
                   : <input type={configField === 'durationMs' ? 'number' : 'text'} value={String(selected.data.config[configField] ?? '')}
                     onChange={(event) => updateSelected(configField, configField === 'durationMs' ? Number(event.target.value) : event.target.value)} />}
@@ -1106,7 +1108,7 @@ export default function App() {
               {selected.data.action === 'check' && <div className="hint">Checks a checkbox or radio input. The target must be a supported checkbox/radio element.</div>}
               {selected.data.action === 'uncheck' && <div className="hint">Unchecks a checkbox. Radio inputs cannot be unchecked; use another radio option instead.</div>}
               {selected.data.action === 'scroll' && <div className="hint">Scrolls the active page by the selected pixel distance. Positive and negative direction is handled automatically.</div>}
-              {selected && ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'dragDrop', 'typeText', 'selectOption', 'waitForElement'].includes(selected.data.action) && String(selected.data.config.frameSelector ?? '').trim() !== '' && <div className="hint">Use one CSS selector for a single iframe, or separate nested iframe selectors with || from outermost to innermost (maximum 8 levels). Example: iframe[name='outer'] || iframe[name='inner']. The visual selector picker currently supports the main page only.</div>}
+              {selected && ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'dragDrop', 'typeText', 'selectOption', 'waitForElement'].includes(selected.data.action) && String(selected.data.config.frameSelector ?? '').trim() !== '' && <div className="hint">Use one CSS selector for a single iframe, or separate nested iframe selectors with || from outermost to innermost (maximum 8 levels). Example: iframe[name='outer'] || iframe[name='inner']. The selector picker opens inside the configured iframe chain.</div>}
               {selected.data.action === 'waitForElement' && <div className="hint">Waits for an element to become visible, hidden, attached or detached. Supports the optional iframe selector.</div>}
               {selected.data.action === 'uploadFile' && <div className="hint">Uploads the selected local file to a file input. The absolute path is stored in this workflow and may need to be selected again on another PC.</div>}
               {selected.data.action === 'downloadFile' && <div className="hint">Clicks the selected element, waits for a browser download and saves it to the chosen destination. The save path is local to this PC.</div>}

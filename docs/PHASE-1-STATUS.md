@@ -87,7 +87,7 @@
 - [x] Wait for Popup: capture a popup opened by the active tab, register a named tab and switch execution to it
 - [ ] Native mouse/keyboard input modes
 - [x] Nested iframe chains using ordered CSS selectors, with validation and an eight-level safety limit
-- [ ] Frame-aware visual selector picking
+- [x] Frame-aware visual selector picking inside the selected iframe chain
 
 ## Current limitations
 - Failure handling currently supports Stop or Continue; branch-based Try/Catch/Finally and custom recovery handlers are not implemented.
@@ -97,7 +97,7 @@
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2H — Browser Actions:** add frame-aware visual selector picking and native mouse/keyboard input modes.
+**Phase 2H — Browser Actions:** add native mouse and keyboard input modes.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.
@@ -111,6 +111,7 @@
 9. Confirm the listener persists across multiple dialogs, is replaced by a later listener on the same tab, and is removed when the workflow ends or tab closes.
 10. Configure inline Click dialog handling while a persistent listener exists; confirm the inline response takes precedence for that click and the persistent listener is restored afterwards.
 11. Target an element inside a nested iframe using `iframe[name='outer'] || iframe[name='inner']`; confirm the element action resolves the inner document and malformed/over-deep chains are rejected during validation.
+12. Start recording, select a nested iframe chain in an action, open the selector picker and click an element inside the inner frame; confirm both the element CSS selector and full outer-to-inner frame chain are saved to the action.
 6. Run a simple sequential workflow and confirm its Chromium session closes after completion.
 7. Pause a workflow, step once, and confirm exactly one action completes before it pauses again.
 8. Confirm the application has no Browser Profiles or Proxy Pools navigation or IPC methods.

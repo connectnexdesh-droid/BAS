@@ -15,13 +15,13 @@ declare global {
       recorder: {
         start(): Promise<{ started: boolean }>;
         stop(): Promise<RecordedAction[]>;
-        pickSelector(): Promise<void>;
+        pickSelector(frameSelectorChain?: string): Promise<void>;
         tabs(): Promise<RecorderTab[]>;
         newTab(): Promise<RecorderTab[]>;
         activateTab(tabId: string): Promise<RecorderTab[]>;
         closeTab(tabId: string): Promise<RecorderTab[]>;
         onTabs(callback: (tabs: RecorderTab[]) => void): () => void;
-        onSelector(callback: (selector: string) => void): () => void;
+        onSelector(callback: (selection: { selector: string; frameSelector: string }) => void): () => void;
         onAction(callback: (action: RecordedAction) => void): () => void;
       };
       automation: {

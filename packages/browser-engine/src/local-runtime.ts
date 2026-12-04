@@ -78,7 +78,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
   ): Promise<{ executedNodes: number; failedNodes: number; screenshotPaths: string[] }> {
     let browser: Browser | undefined;
     let context: BrowserContext | undefined;
-    let page: Page | undefined;
+    let page: Page;
     const screenshotPaths: string[] = [];
     let executedNodes = 0;
     let failedNodes = 0;
@@ -97,7 +97,9 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
       await control.checkpoint();
       const initialPages = context.pages();
       if (initialPages.length === 0) initialPages.push(await context.newPage());
-      page = initialPages[0];
+      const firstPage = initialPages[0];
+      if (!firstPage) throw new Error('Browser context did not create an initial page.');
+      page = firstPage;
       const tabs = new Map<string, Page>();
       const pageAliases = new Map<Page, string>();
       const pageCloseListeners = new WeakSet<Page>();

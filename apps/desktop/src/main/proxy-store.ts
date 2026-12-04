@@ -16,7 +16,7 @@ export interface StoredProxySettings {
 
 type ProxyStore = Record<string, StoredProxySettings>;
 const STORE_FILE = 'proxy-settings.enc';
-const STORE_HEADER = 'BAS-PROXY-STORE-V1\\n';
+const STORE_HEADER = 'BAS-PROXY-STORE-V1:';
 
 function isProtocol(value: unknown): value is ProxyProtocol {
   return value === 'http' || value === 'https' || value === 'socks5';
@@ -89,7 +89,7 @@ export async function writeProxyStore(userDataPath: string, store: ProxyStore): 
   const filePath = path.join(root, STORE_FILE);
   const temporaryPath = filePath + '.' + randomUUID() + '.tmp';
   try {
-    await fs.writeFile(temporaryPath, STORE_HEADER + encrypted + '\\n', { encoding: 'utf8', flag: 'wx', mode: 0o600 });
+    await fs.writeFile(temporaryPath, STORE_HEADER + encrypted, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
     await fs.rename(temporaryPath, filePath);
   } finally {
     await fs.rm(temporaryPath, { force: true }).catch(() => undefined);

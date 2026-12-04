@@ -80,6 +80,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
     let context: BrowserContext | undefined;
     let page: Page;
     const screenshotPaths: string[] = [];
+    const dialogListeners = new Map<Page, (browserDialog: Dialog) => void>();
     let executedNodes = 0;
     let failedNodes = 0;
     const unsubscribeTimeout = control.onTimeout(() => {
@@ -120,6 +121,11 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
           if (pendingPopups.length > 32) pendingPopups.shift();
         });
         tabPage.on('close', () => {
+          const dialogListener = dialogListeners.get(tabPage);
+          if (dialogListener) {
+            tabPage.off('dialog', dialogListener);
+            dialogListeners.delete(tabPage);
+          }
           const currentName = pageAliases.get(tabPage);
           if (currentName) tabs.delete(currentName);
           pageAliases.delete(tabPage);
@@ -275,6 +281,60 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             emitLog(emit, 'success', 'Opened ' + parsedUrl.toString(), node.id);
             break;
           }
+          case 'listenForDialog': {
+            const activePage = page;
+            if (!activePage || activePage.isClosed()) throw new Error('No active browser tab is available.');
+            const dialogType = text(node, 'dialogType', 'any');
+            const dialogAction = text(node, 'dialogAction', 'accept');
+            const promptText = text(node, 'dialogPromptText');
+            if (dialogType !== 'any' && dialogType !== 'alert' && dialogType !== 'confirm' && dialogType !== 'prompt' && dialogType !== 'beforeunload') {
+              throw new Error('Dialog type must be any, alert, confirm, prompt or beforeunload.');
+            }
+            if (dialogAction !== 'accept' && dialogAction !== 'dismiss' && dialogAction !== 'prompt') {
+              throw new Error('Dialog response must be accept, dismiss or prompt.');
+            }
+            if (dialogAction === 'prompt' && dialogType !== 'any' && dialogType !== 'prompt') {
+              throw new Error('Prompt text response can only be used for prompt or any dialog type.');
+            }
+            const previousListener = dialogListeners.get(activePage);
+            if (previousListener) activePage.off('dialog', previousListener);
+            const handleDialog = (browserDialog: Dialog): void => {
+              void (async () => {
+                const actualType = browserDialog.type();
+                const matches = dialogType === 'any' || dialogType === actualType;
+                const response = matches ? dialogAction : 'dismiss';
+                try {
+                  if (response === 'dismiss') {
+                    await browserDialog.dismiss();
+                  } else if (response === 'prompt') {
+                    await browserDialog.accept(actualType === 'prompt' ? promptText : undefined);
+                  } else {
+                    await browserDialog.accept();
+                  }
+                  emitLog(
+                    emit,
+                    matches ? 'info' : 'warning',
+                    matches
+                      ? 'Handled JavaScript ' + actualType + ' dialog using ' + response + '.'
+                      : 'Dismissed unmatched JavaScript ' + actualType + ' dialog; listener is configured for ' + dialogType + '.',
+                    node.id
+                  );
+                } catch (error) {
+                  emitLog(emit, 'error', 'Could not handle JavaScript ' + actualType + ' dialog: ' + (error instanceof Error ? error.message : String(error)), node.id);
+                  try {
+                    await browserDialog.dismiss();
+                    emitLog(emit, 'warning', 'Dismissed the dialog as a safety fallback.', node.id);
+                  } catch (fallbackError) {
+                    emitLog(emit, 'error', 'Dialog safety fallback failed: ' + (fallbackError instanceof Error ? fallbackError.message : String(fallbackError)), node.id);
+                  }
+                }
+              })();
+            };
+            dialogListeners.set(activePage, handleDialog);
+            activePage.on('dialog', handleDialog);
+            emitLog(emit, 'success', 'Listening for ' + dialogType + ' JavaScript dialogs on the active tab. The listener remains active until replaced or the workflow ends.', node.id);
+            break;
+          }
           case 'click': {
             const selector = text(node, 'selector').trim();
             if (!selector) throw new Error('Click Element requires a CSS selector.');
@@ -296,12 +356,21 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
                 }
               })();
             };
-            if (dialogAction !== 'none') activePage.on('dialog', handleDialog);
+            const persistentDialogListener = dialogListeners.get(activePage);
+            if (dialogAction !== 'none') {
+              if (persistentDialogListener) activePage.off('dialog', persistentDialogListener);
+              activePage.on('dialog', handleDialog);
+            }
             try {
               await performWithNavigationWait(activePage, node, timeoutMs, emit,
                 () => elementLocator(activePage, node, selector).click({ timeout: timeoutMs }));
             } finally {
-              if (dialogAction !== 'none') activePage.off('dialog', handleDialog);
+              if (dialogAction !== 'none') {
+                activePage.off('dialog', handleDialog);
+                if (persistentDialogListener && !activePage.isClosed()) {
+                  activePage.on('dialog', persistentDialogListener);
+                }
+              }
             }
             if (dialogError) throw dialogError;
             emitLog(emit, 'success', 'Clicked ' + selector, node.id);
@@ -541,6 +610,10 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
       throw error;
     } finally {
       unsubscribeTimeout();
+      for (const [dialogPage, dialogListener] of dialogListeners) {
+        dialogPage.off('dialog', dialogListener);
+      }
+      dialogListeners.clear();
       if (context) await context.close().catch(() => undefined);
       if (browser) await browser.close().catch(() => undefined);
     }

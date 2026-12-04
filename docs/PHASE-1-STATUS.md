@@ -83,7 +83,7 @@
 - [x] Download triggered by a selected element and saved to a chosen destination
 - [x] Native Windows file-open and save dialogs through a restricted preload bridge
 - [x] Handle JavaScript alert, confirm, prompt and beforeunload dialogs from Click actions
-- [ ] Standalone dialog event listeners
+- [x] Standalone per-tab dialog listeners for alert, confirm, prompt and beforeunload, with configurable responses and safe dismissal of unmatched dialogs
 - [x] Wait for Popup: capture a popup opened by the active tab, register a named tab and switch execution to it
 - [ ] Native mouse/keyboard input modes, nested frame chains and frame-aware selector picking
 
@@ -95,7 +95,7 @@
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2H — Browser Actions:** add standalone dialog event listeners, nested frame chains, frame-aware selector picking and native mouse/keyboard input modes.
+**Phase 2H — Browser Actions:** add nested frame chains, frame-aware selector picking and native mouse/keyboard input modes.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.
@@ -103,6 +103,11 @@
 3. Confirm selector picking works and Escape cancels it.
 4. Confirm tabs can be created, selected and closed while keeping at least one tab open.
 5. Stop recording and confirm the Chromium session closes and recorded actions are appended.
+6. Add Listen for Dialog before a Click that triggers an alert; confirm the alert is accepted and the workflow continues.
+7. Configure a Confirm-only listener, trigger an Alert and confirm the unmatched alert is dismissed with a warning; then trigger a Confirm and confirm the selected response is applied.
+8. Configure a Prompt listener with text and confirm the prompt receives the configured response.
+9. Confirm the listener persists across multiple dialogs, is replaced by a later listener on the same tab, and is removed when the workflow ends or tab closes.
+10. Configure inline Click dialog handling while a persistent listener exists; confirm the inline response takes precedence for that click and the persistent listener is restored afterwards.
 6. Run a simple sequential workflow and confirm its Chromium session closes after completion.
 7. Pause a workflow, step once, and confirm exactly one action completes before it pauses again.
 8. Confirm the application has no Browser Profiles or Proxy Pools navigation or IPC methods.

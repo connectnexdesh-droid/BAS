@@ -61,6 +61,7 @@ const actionButtons: { action: ActionType; label: string; icon: typeof Play }[] 
   { action: 'waitForUrl', label: 'Wait for URL', icon: Globe },
   { action: 'waitForNavigation', label: 'Wait for Navigation', icon: ArrowRight },
   { action: 'waitForPopup', label: 'Wait for Popup', icon: PanelTopClose },
+  { action: 'listenForDialog', label: 'Listen for Dialog', icon: AlertCircle },
   { action: 'click', label: 'Click Element', icon: MousePointer2 },
   { action: 'doubleClick', label: 'Double Click', icon: MousePointerClick },
   { action: 'rightClick', label: 'Right Click', icon: MousePointer2 },
@@ -964,6 +965,22 @@ export default function App() {
                 <span>Bookmark this action</span>
                 <input type="checkbox" checked={selected.data.config.bookmarked === true} onChange={(event) => updateSelected('bookmarked', event.target.checked)} />
               </label>
+              {selected.data.action === 'listenForDialog' && <>
+                <label>Dialog type
+                  <select value={String(selected.data.config.dialogType ?? 'any')} onChange={(event) => updateSelected('dialogType', event.target.value)}>
+                    <option value="any">Any dialog</option><option value="alert">Alert</option><option value="confirm">Confirm</option><option value="prompt">Prompt</option><option value="beforeunload">Before unload</option>
+                  </select>
+                </label>
+                <label>Dialog response
+                  <select value={String(selected.data.config.dialogAction ?? 'accept')} onChange={(event) => updateSelected('dialogAction', event.target.value)}>
+                    <option value="accept">Accept</option><option value="dismiss">Dismiss</option><option value="prompt">Accept prompt with text</option>
+                  </select>
+                </label>
+                {selected.data.config.dialogAction === 'prompt' && <label>Prompt response
+                  <input type="text" value={String(selected.data.config.dialogPromptText ?? '')} onChange={(event) => updateSelected('dialogPromptText', event.target.value)} />
+                </label>}
+                <div className="hint">Registers a persistent listener on the currently active tab. Add it before the action that opens a dialog. It remains active until replaced or the workflow ends. Dialogs of a different selected type are dismissed automatically so they cannot block the browser.</div>
+              </>}
               {selected.data.action === 'click' && <>
                 <label>JavaScript dialog handling
                   <select value={String(selected.data.config.dialogAction ?? 'none')} onChange={(event) => updateSelected('dialogAction', event.target.value)}>
@@ -976,7 +993,7 @@ export default function App() {
                 {selected.data.config.dialogAction === 'prompt' && <label>Prompt response
                   <input type="text" value={String(selected.data.config.dialogPromptText ?? '')} onChange={(event) => updateSelected('dialogPromptText', event.target.value)} />
                 </label>}
-                <div className="hint">Handles JavaScript alert, confirm, prompt and beforeunload dialogs triggered by this click. The listener is removed after the action.</div>
+                <div className="hint">Handles a JavaScript dialog triggered by this click only. This temporary setting overrides a persistent Listen for Dialog action for this click, then restores that listener.</div>
               </>}
               {(selected.data.action === 'click' || selected.data.action === 'pressKey' || selected.data.action === 'selectOption') && <>
                 <label className="toggle-row">

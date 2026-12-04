@@ -154,7 +154,7 @@ The current runner supports only a single sequential path and a small action set
 - [x] Download triggered by a selected element and saved to a chosen destination.
 - [x] Native Windows file-open and save dialogs exposed through a restricted preload bridge.
 - [x] Handle JavaScript alert, confirm, prompt and beforeunload dialogs from Click actions.
-- [ ] Standalone dialog event listeners.
+- [x] Standalone per-tab dialog listeners for alert, confirm, prompt and beforeunload, with configurable responses and safe dismissal of unmatched dialogs.
 - [x] Browser popup management through Wait for Popup, including capture of popups opened by a preceding action, named-tab registration and focus switching.
 - Browser dialogs, alerts and confirmations.
 - Screenshots and page/element screenshots.

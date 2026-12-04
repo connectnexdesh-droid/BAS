@@ -22,6 +22,7 @@ const defaults: Record<ActionType, { label: string; config: Record<string, strin
   waitForUrl: { label: 'Wait for URL', config: { urlPattern: 'https://example.com/**' } },
   waitForNavigation: { label: 'Wait for Navigation', config: { state: 'domcontentloaded' } },
   waitForPopup: { label: 'Wait for Popup', config: { tabName: 'popup', state: 'domcontentloaded' } },
+  listenForDialog: { label: 'Listen for Dialog', config: { dialogType: 'any', dialogAction: 'accept', dialogPromptText: '' } },
   click: { label: 'Click Element', config: { selector: 'button', waitForNavigation: false, navigationWaitUntil: 'domcontentloaded', dialogAction: 'none', dialogPromptText: '' } },
   doubleClick: { label: 'Double Click Element', config: { selector: 'button' } },
   rightClick: { label: 'Right Click Element', config: { selector: 'button' } },
@@ -91,7 +92,7 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
 
   const ids = new Set<string>();
   let starts = 0;
-  const actions: ActionType[] = ['start', 'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'waitForElement', 'waitForUrl', 'waitForNavigation', 'waitForPopup', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'pressKey', 'dragDrop', 'scroll', 'typeText', 'selectOption', 'newTab', 'switchTab', 'closeTab', 'wait', 'screenshot', 'log'];
+  const actions: ActionType[] = ['start', 'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'waitForElement', 'waitForUrl', 'waitForNavigation', 'waitForPopup', 'listenForDialog', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'pressKey', 'dragDrop', 'scroll', 'typeText', 'selectOption', 'newTab', 'switchTab', 'closeTab', 'wait', 'screenshot', 'log'];
   for (const node of workflow.nodes) {
     if (!node || typeof node.id !== 'string' || !node.id.trim() || ids.has(node.id)) throw new Error('Node IDs must be present and unique.');
     ids.add(node.id);
@@ -123,15 +124,29 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
         throw new Error('Wait for Popup requires a valid tab name on node ' + node.id + '.');
       }
     }
-    if (node.data.config.dialogAction !== undefined || node.data.config.dialogPromptText !== undefined) {
-      if (node.action !== 'click') throw new Error('JavaScript dialog settings are only supported on Click Element nodes.');
+    if (node.data.config.dialogAction !== undefined || node.data.config.dialogPromptText !== undefined || node.data.config.dialogType !== undefined) {
+      if (node.action !== 'click' && node.action !== 'listenForDialog') {
+        throw new Error('JavaScript dialog settings are only supported on Click Element and Listen for Dialog nodes.');
+      }
       const dialogAction = node.data.config.dialogAction;
-      if (dialogAction !== undefined && dialogAction !== 'none' && dialogAction !== 'accept' && dialogAction !== 'dismiss' && dialogAction !== 'prompt') {
-        throw new Error('JavaScript dialog action must be none, accept, dismiss or prompt on node ' + node.id + '.');
+      const allowedDialogActions = node.action === 'click' ? ['none', 'accept', 'dismiss', 'prompt'] : ['accept', 'dismiss', 'prompt'];
+      if (dialogAction !== undefined && !allowedDialogActions.includes(String(dialogAction))) {
+        throw new Error('JavaScript dialog response is invalid on node ' + node.id + '.');
       }
       const promptText = node.data.config.dialogPromptText;
       if (promptText !== undefined && typeof promptText !== 'string') {
         throw new Error('JavaScript prompt response must be text on node ' + node.id + '.');
+      }
+      if (node.action === 'listenForDialog') {
+        const dialogType = node.data.config.dialogType ?? 'any';
+        if (dialogType !== 'any' && dialogType !== 'alert' && dialogType !== 'confirm' && dialogType !== 'prompt' && dialogType !== 'beforeunload') {
+          throw new Error('Dialog type must be any, alert, confirm, prompt or beforeunload on node ' + node.id + '.');
+        }
+        if (dialogAction === 'prompt' && dialogType !== 'any' && dialogType !== 'prompt') {
+          throw new Error('Prompt text response can only be used for prompt or any dialog type on node ' + node.id + '.');
+        }
+      } else if (node.data.config.dialogType !== undefined) {
+        throw new Error('Dialog type filtering is only supported on Listen for Dialog nodes.');
       }
     }
     if (node.action === 'click' || node.action === 'pressKey' || node.action === 'selectOption') {

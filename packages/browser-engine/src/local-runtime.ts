@@ -40,7 +40,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             break;
           case 'openUrl': {
             const url = text(node, 'url');
-            if (!/^https?:\\/\\//i.test(url)) throw new Error('Open URL needs an http:// or https:// address.');
+            if (!url.startsWith('http://') && !url.startsWith('https://')) throw new Error('Open URL needs an http:// or https:// address.');
             await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
             emitLog(emit, 'success', 'Opened ' + url, node.id);
             break;

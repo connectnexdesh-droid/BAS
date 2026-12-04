@@ -983,7 +983,7 @@ export default function App() {
               </label>
               <div className="hint">Set timeout to 0 for no workflow deadline. A deadline closes the active browser context. Failure policy applies after safe retries are exhausted; individual actions can override it.</div>
               <div className="properties-section-title">WORKFLOW VARIABLES</div>
-              <div className="hint">Create typed values once and reuse them throughout the workflow. In text fields use {{variableName}} or {{expression}}, for example {{price * quantity}}.</div>
+              <div className="hint">Create typed values once and reuse them throughout the workflow. In text fields use <code>{'{{variableName}}'}</code> or <code>{'{{expression}}'}</code>, for example <code>{'{{price * quantity}}'}</code>.</div>
               <button type="button" className="variable-add" disabled={running} onClick={addWorkflowVariable}><Plus size={13} /> Add variable</button>
               {(base.variables ?? []).map((variable) => (
                 <div className="variable-card" key={variable.id}>
@@ -1019,7 +1019,7 @@ export default function App() {
                 <span>Bookmark this action</span>
                 <input type="checkbox" checked={selected.data.config.bookmarked === true} onChange={(event) => updateSelected('bookmarked', event.target.checked)} />
               </label>
-              {selected.data.action !== 'setVariable' && <div className="hint">Dynamic text is supported in text fields: use {{variableName}} or {{expression}}. Expressions support arithmetic, comparisons and boolean operators; they do not execute JavaScript.</div>}
+              {selected.data.action !== 'setVariable' && <div className="hint">Dynamic text is supported in text fields: use <code>{'{{variableName}}'}</code> or <code>{'{{expression}}'}</code>. Expressions support arithmetic, comparisons and boolean operators; they do not execute JavaScript.</div>}
               {selected.data.action === 'setVariable' && <>
                 <label>Variable to update
                   <select value={String(selected.data.config.variableName ?? '')} onChange={(event) => {

@@ -79,6 +79,10 @@
 - [x] Scroll Page with direction and distance controls
 - [x] Frame-aware CSS selectors for click, type, select, hover, clear and drag/drop in a selected iframe
 - [x] Check checkbox/radio inputs and uncheck checkboxes
+- [x] File upload through a selected local file and CSS file-input selector
+- [x] Download triggered by a selected element and saved to a chosen destination
+- [x] Native Windows file-open and save dialogs through a restricted preload bridge
+- [ ] Browser dialogs, alerts and confirmations
 - [ ] Native mouse/keyboard input modes, nested frame chains and frame-aware selector picking
 
 ## Current limitations
@@ -89,7 +93,7 @@
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2H — Browser Actions:** add a standalone wait-for-navigation trigger, nested frame chains, native input modes and file upload/download actions.
+**Phase 2H — Browser Actions:** add browser dialog handling, nested frame chains, native mouse/keyboard modes and file-upload/download refinements.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.

@@ -3,7 +3,7 @@ import { ReactFlow,
   addEdge, Background, BackgroundVariant, Controls, MiniMap, MarkerType,
   useEdgesState, useNodesState, type Connection, type Edge, type Node
 } from '@xyflow/react';
-import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, Eye, MousePointer2, MousePointerClick, Hand, Eraser, Keyboard, Move, ArrowDownUp, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, ArrowLeft, ArrowRight, RefreshCw, PanelTopClose, ChevronUp, ChevronDown, ChevronRight, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2, Bookmark, Search } from 'lucide-react';
+import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, Eye, Upload, Download, MousePointer2, MousePointerClick, Hand, Eraser, Keyboard, Move, ArrowDownUp, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, ArrowLeft, ArrowRight, RefreshCw, PanelTopClose, ChevronUp, ChevronDown, ChevronRight, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2, Bookmark, Search } from 'lucide-react';
 import {
   ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, ACTION_TIMEOUT_MAX_MS, ACTION_TIMEOUT_MIN_MS,
   RETRYABLE_ACTIONS, TIMED_ACTIONS, WORKFLOW_TIMEOUT_MAX_MS,
@@ -66,6 +66,8 @@ const actionButtons: { action: ActionType; label: string; icon: typeof Play }[] 
   { action: 'clearField', label: 'Clear Field', icon: Eraser },
   { action: 'check', label: 'Check Checkbox / Radio', icon: CheckCircle2 },
   { action: 'uncheck', label: 'Uncheck Checkbox', icon: Square },
+  { action: 'uploadFile', label: 'Upload File', icon: Upload },
+  { action: 'downloadFile', label: 'Download File', icon: Download },
   { action: 'pressKey', label: 'Press Key', icon: Keyboard },
   { action: 'dragDrop', label: 'Drag and Drop', icon: Move },
   { action: 'scroll', label: 'Scroll Page', icon: ArrowDownUp },
@@ -438,6 +440,20 @@ export default function App() {
     }));
   };
 
+  const browseActionFile = async () => {
+    if (!selected) return;
+    try {
+      const chosen = selected.data.action === 'uploadFile'
+        ? await window.bas.files.pickUploadFile()
+        : selected.data.action === 'downloadFile'
+          ? await window.bas.files.pickDownloadPath('download.bin')
+          : null;
+      if (chosen) updateSelected(selected.data.action === 'uploadFile' ? 'filePath' : 'savePath', chosen);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not open the file picker.');
+    }
+  };
+
   const updateWorkflowExecution = (key: 'timeoutMs' | 'failureMode', value: number | string) => {
     setBase((current) => ({
       ...current,
@@ -669,7 +685,7 @@ export default function App() {
   };
 
   const configField = selected?.data.action === 'openUrl' ? 'url'
-    : selected?.data.action === 'click' || selected?.data.action === 'doubleClick' || selected?.data.action === 'rightClick' || selected?.data.action === 'hover' || selected?.data.action === 'clearField' || selected?.data.action === 'check' || selected?.data.action === 'uncheck' ? 'selector'
+    : selected?.data.action === 'click' || selected?.data.action === 'doubleClick' || selected?.data.action === 'rightClick' || selected?.data.action === 'hover' || selected?.data.action === 'clearField' || selected?.data.action === 'check' || selected?.data.action === 'uncheck' || selected?.data.action === 'uploadFile' || selected?.data.action === 'downloadFile' ? 'selector'
     : selected?.data.action === 'dragDrop' ? 'sourceSelector'
     : selected?.data.action === 'pressKey' ? 'key'
     : selected?.data.action === 'scroll' ? 'direction'
@@ -686,7 +702,9 @@ export default function App() {
     : selected?.data.action === 'newTab' ? 'url'
     : selected?.data.action === 'dragDrop' ? 'targetSelector'
     : selected?.data.action === 'scroll' ? 'distancePx'
-    : selected?.data.action === 'waitForElement' ? 'state' : null;
+    : selected?.data.action === 'waitForElement' ? 'state'
+    : selected?.data.action === 'uploadFile' ? 'filePath'
+    : selected?.data.action === 'downloadFile' ? 'savePath' : null;
   const supportsTimeout = selected ? TIMED_ACTIONS.includes(selected.data.action) : false;
   const supportsRetries = selected ? RETRYABLE_ACTIONS.includes(selected.data.action) : false;
 
@@ -955,7 +973,7 @@ export default function App() {
                 </label>}
                 <div className="hint">When enabled, this action waits for a full-page or same-document navigation and records the response status when available. It fails if no navigation occurs before the action timeout.</div>
               </>}
-              {selected && ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'dragDrop', 'typeText', 'selectOption', 'waitForElement'].includes(selected.data.action) && <label>Frame CSS selector (optional)
+              {selected && ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'dragDrop', 'typeText', 'selectOption', 'waitForElement'].includes(selected.data.action) && <label>Frame CSS selector (optional)
                 <input type="text" maxLength={512} placeholder="iframe[name='content']" value={String(selected.data.config.frameSelector ?? '')} onChange={(event) => updateSelected('frameSelector', event.target.value)} />
                 <span className="field-hint">Leave blank for the main page. Enter an iframe CSS selector to target elements inside that frame.</span>
               </label>}
@@ -976,7 +994,7 @@ export default function App() {
                   : <input type={configField === 'durationMs' ? 'number' : 'text'} value={String(selected.data.config[configField] ?? '')}
                     onChange={(event) => updateSelected(configField, configField === 'durationMs' ? Number(event.target.value) : event.target.value)} />}
               </label>}
-              {secondaryField && <label>{selected?.data.action === 'selectOption' ? 'Option value' : selected?.data.action === 'newTab' ? 'Initial URL (optional)' : selected?.data.action === 'dragDrop' ? 'Drop target CSS selector' : selected?.data.action === 'scroll' ? 'Scroll distance (px)' : 'Text to enter'}
+              {secondaryField && <label>{selected?.data.action === 'selectOption' ? 'Option value' : selected?.data.action === 'newTab' ? 'Initial URL (optional)' : selected?.data.action === 'dragDrop' ? 'Drop target CSS selector' : selected?.data.action === 'scroll' ? 'Scroll distance (px)' : selected?.data.action === 'uploadFile' ? 'Local file to upload' : selected?.data.action === 'downloadFile' ? 'Download destination' : 'Text to enter'}
                 {selected?.data.action === 'newTab'
                   ? <input type="url" placeholder="https://example.com" value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} />
                   : selected?.data.action === 'waitForElement'
@@ -987,7 +1005,12 @@ export default function App() {
                     ? <input type="number" min={1} max={5000} step={50} value={String(selected.data.config[secondaryField] ?? 600)} onChange={(event) => updateSelected(secondaryField, Number(event.target.value))} />
                     : selected?.data.action === 'dragDrop'
                       ? <input type="text" placeholder=".drop-target" value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} />
-                      : <textarea value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} />}
+                      : selected?.data.action === 'uploadFile' || selected?.data.action === 'downloadFile'
+                        ? <div className="selector-field-row">
+                          <input type="text" readOnly placeholder={selected.data.action === 'uploadFile' ? 'Choose a local file...' : 'Choose a save location...'} value={String(selected.data.config[secondaryField] ?? '')} />
+                          <button type="button" className="pick-selector-button" onClick={() => void browseActionFile()}>{selected.data.action === 'uploadFile' ? 'Browse' : 'Save as'}</button>
+                        </div>
+                        : <textarea value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} />}
               </label>}
               {selected.data.action !== 'start' && (
                 <label className="toggle-row">
@@ -1043,8 +1066,10 @@ export default function App() {
               {selected.data.action === 'check' && <div className="hint">Checks a checkbox or radio input. The target must be a supported checkbox/radio element.</div>}
               {selected.data.action === 'uncheck' && <div className="hint">Unchecks a checkbox. Radio inputs cannot be unchecked; use another radio option instead.</div>}
               {selected.data.action === 'scroll' && <div className="hint">Scrolls the active page by the selected pixel distance. Positive and negative direction is handled automatically.</div>}
-              {selected && ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'dragDrop', 'typeText', 'selectOption', 'waitForElement'].includes(selected.data.action) && String(selected.data.config.frameSelector ?? '').trim() !== '' && <div className="hint">Frame targeting uses the first matching iframe. The visual selector picker currently supports the main page only.</div>}
+              {selected && ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'dragDrop', 'typeText', 'selectOption', 'waitForElement'].includes(selected.data.action) && String(selected.data.config.frameSelector ?? '').trim() !== '' && <div className="hint">Frame targeting uses the first matching iframe. The visual selector picker currently supports the main page only.</div>}
               {selected.data.action === 'waitForElement' && <div className="hint">Waits for an element to become visible, hidden, attached or detached. Supports the optional iframe selector.</div>}
+              {selected.data.action === 'uploadFile' && <div className="hint">Uploads the selected local file to a file input. The absolute path is stored in this workflow and may need to be selected again on another PC.</div>}
+              {selected.data.action === 'downloadFile' && <div className="hint">Clicks the selected element, waits for a browser download and saves it to the chosen destination. The save path is local to this PC.</div>}
               {selected.data.action === 'waitForUrl' && <div className="hint">Waits until the main page URL matches a Playwright glob pattern, for example https://example.com/**.</div>}
               {selected.data.action === 'waitForLoadState' && <div className="hint">Waits for the current page to reach the selected document/network load state. Network idle waits until requests settle.</div>}
               {(selected.data.action === 'reload' || selected.data.action === 'goBack' || selected.data.action === 'goForward') && <div className="hint">Uses the active browser tab and respects the action timeout configured below.</div>}

@@ -7,7 +7,7 @@ export const ACTION_TIMEOUT_MAX_MS = 120_000;
 export const ACTION_RETRY_MAX = 3;
 export const WORKFLOW_TIMEOUT_MAX_MS = 86_400_000;
 export const TIMED_ACTIONS: readonly ActionType[] = [
-  'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'waitForElement', 'waitForUrl', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'pressKey', 'dragDrop', 'typeText', 'selectOption', 'newTab', 'screenshot'
+  'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'waitForElement', 'waitForUrl', 'uploadFile', 'downloadFile', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'pressKey', 'dragDrop', 'typeText', 'selectOption', 'newTab', 'screenshot'
 ];
 export const RETRYABLE_ACTIONS: readonly ActionType[] = ['openUrl', 'waitForLoadState', 'typeText', 'selectOption', 'screenshot'];
 
@@ -27,6 +27,8 @@ const defaults: Record<ActionType, { label: string; config: Record<string, strin
   clearField: { label: 'Clear Field', config: { selector: 'input' } },
   check: { label: 'Check Checkbox / Radio', config: { selector: 'input[type="checkbox"]' } },
   uncheck: { label: 'Uncheck Checkbox', config: { selector: 'input[type="checkbox"]' } },
+  uploadFile: { label: 'Upload File', config: { selector: 'input[type="file"]', filePath: '' } },
+  downloadFile: { label: 'Download File', config: { selector: 'a[download]', savePath: '' } },
   pressKey: { label: 'Press Key', config: { key: 'Enter', waitForNavigation: false, navigationWaitUntil: 'domcontentloaded' } },
   dragDrop: { label: 'Drag and Drop', config: { sourceSelector: '[draggable="true"]', targetSelector: '.drop-target' } },
   scroll: { label: 'Scroll Page', config: { direction: 'down', distancePx: 600 } },
@@ -87,7 +89,7 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
 
   const ids = new Set<string>();
   let starts = 0;
-  const actions: ActionType[] = ['start', 'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'waitForElement', 'waitForUrl', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'pressKey', 'dragDrop', 'scroll', 'typeText', 'selectOption', 'newTab', 'switchTab', 'closeTab', 'wait', 'screenshot', 'log'];
+  const actions: ActionType[] = ['start', 'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'waitForElement', 'waitForUrl', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'pressKey', 'dragDrop', 'scroll', 'typeText', 'selectOption', 'newTab', 'switchTab', 'closeTab', 'wait', 'screenshot', 'log'];
   for (const node of workflow.nodes) {
     if (!node || typeof node.id !== 'string' || !node.id.trim() || ids.has(node.id)) throw new Error('Node IDs must be present and unique.');
     ids.add(node.id);
@@ -124,7 +126,7 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
       }
     }
 
-    const frameAwareActions: ActionType[] = ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'dragDrop', 'typeText', 'selectOption', 'waitForElement'];
+    const frameAwareActions: ActionType[] = ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'dragDrop', 'typeText', 'selectOption', 'waitForElement'];
     if (node.data.config.frameSelector !== undefined) {
       if (!frameAwareActions.includes(node.action) || typeof node.data.config.frameSelector !== 'string' || node.data.config.frameSelector.length > 512) {
         throw new Error('Frame selector must be text up to 512 characters and is only supported by element actions on node ' + node.id + '.');

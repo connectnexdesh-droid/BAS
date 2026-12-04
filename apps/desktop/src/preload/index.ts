@@ -2,6 +2,10 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type { ExecutionResult, ExecutionState, ExecutionStateEvent, ExecutionTarget, RecordedAction, RecorderTab, RuntimeLog, WorkflowDefinition } from '@bas/workflow-core';
 
 const api = {
+  files: {
+    pickUploadFile: (): Promise<string | null> => ipcRenderer.invoke('files:pick-upload'),
+    pickDownloadPath: (suggestedName: string): Promise<string | null> => ipcRenderer.invoke('files:pick-download', suggestedName)
+  },
   workflows: {
     save: (workflow: WorkflowDefinition): Promise<string | null> => ipcRenderer.invoke('workflow:save', workflow),
     load: (): Promise<WorkflowDefinition | null> => ipcRenderer.invoke('workflow:load')

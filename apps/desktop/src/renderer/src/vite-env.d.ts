@@ -4,6 +4,10 @@ import type { ExecutionResult, ExecutionState, ExecutionStateEvent, ExecutionTar
 declare global {
   interface Window {
     bas: {
+      files: {
+        pickUploadFile(): Promise<string | null>;
+        pickDownloadPath(suggestedName: string): Promise<string | null>;
+      };
       workflows: {
         save(workflow: WorkflowDefinition): Promise<string | null>;
         load(): Promise<WorkflowDefinition | null>;

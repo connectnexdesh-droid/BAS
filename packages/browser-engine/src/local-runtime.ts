@@ -253,6 +253,35 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             emitLog(emit, 'success', 'Checked checkbox/radio ' + selector, node.id);
             break;
           }
+          case 'uploadFile': {
+            const selector = text(node, 'selector').trim();
+            const filePath = text(node, 'filePath').trim();
+            if (!selector) throw new Error('Upload File requires a file-input CSS selector.');
+            if (!filePath) throw new Error('Upload File requires a file path. Use Browse to select a local file.');
+            const absolutePath = path.resolve(filePath);
+            const fileInfo = await fs.stat(absolutePath).catch(() => null);
+            if (!fileInfo?.isFile()) throw new Error('Upload file does not exist or is not a regular file: ' + absolutePath);
+            const fileInput = elementLocator(page, node, selector);
+            await fileInput.waitFor({ state: 'attached', timeout: timeoutMs });
+            await fileInput.setInputFiles(absolutePath);
+            emitLog(emit, 'success', 'Uploaded file ' + path.basename(absolutePath) + ' using ' + selector, node.id);
+            break;
+          }
+          case 'downloadFile': {
+            const selector = text(node, 'selector').trim();
+            const savePath = text(node, 'savePath').trim();
+            if (!selector) throw new Error('Download File requires a download-trigger CSS selector.');
+            if (!savePath) throw new Error('Download File requires a destination path. Use Browse to choose where to save it.');
+            const absolutePath = path.resolve(savePath);
+            const [download] = await Promise.all([
+              page.waitForEvent('download', { timeout: timeoutMs }),
+              elementLocator(page, node, selector).click({ timeout: timeoutMs })
+            ]);
+            await fs.mkdir(path.dirname(absolutePath), { recursive: true });
+            await download.saveAs(absolutePath);
+            emitLog(emit, 'success', 'Download saved to ' + absolutePath, node.id);
+            break;
+          }
           case 'uncheck': {
             const selector = text(node, 'selector').trim();
             if (!selector) throw new Error('Uncheck Checkbox requires a CSS selector.');

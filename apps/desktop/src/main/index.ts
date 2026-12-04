@@ -287,6 +287,29 @@ function registerIpc(): void {
     return deserializeWorkflow(await fs.readFile(choice.filePaths[0], 'utf8'));
   });
 
+  ipcMain.handle('files:pick-upload', async (event) => {
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    if (!owner || owner.isDestroyed()) throw new Error('The file picker must be opened from BAS Studio.');
+    const choice = await dialog.showOpenDialog(owner, {
+      title: 'Choose a file to upload',
+      properties: ['openFile']
+    });
+    return choice.canceled || !choice.filePaths[0] ? null : choice.filePaths[0];
+  });
+
+  ipcMain.handle('files:pick-download', async (event, suggestedName: unknown) => {
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    if (!owner || owner.isDestroyed()) throw new Error('The save dialog must be opened from BAS Studio.');
+    const defaultName = typeof suggestedName === 'string' && suggestedName.trim()
+      ? safeName(suggestedName.trim()).slice(0, 120)
+      : 'download.bin';
+    const choice = await dialog.showSaveDialog(owner, {
+      title: 'Save browser download',
+      defaultPath: defaultName
+    });
+    return choice.canceled || !choice.filePath ? null : choice.filePath;
+  });
+
   ipcMain.handle('recorder:start', async (event) => {
     if (activeRecorder) throw new Error('Stop the current browser recording before starting another.');
     let browser: Browser | undefined;

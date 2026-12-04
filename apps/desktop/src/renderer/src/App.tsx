@@ -490,7 +490,7 @@ export default function App() {
           {running && paused && <button className="secondary" onClick={() => void resumeExecution()}><Play size={14} /> Resume</button>}
           {running && paused && <button className="secondary" onClick={() => void stepExecution()}><StepForward size={14} /> Step</button>}
           {running && <button className="secondary" onClick={() => void stopExecution()}><Square size={13} /> Stop</button>}
-          <button className="run" onClick={run} disabled={running || recording || recordingBusy}><Play size={14} fill="currentColor" /> {running ? 'Running...' : 'Run workflow'}</button>
+          <button className="run" onClick={() => void run()} disabled={running || recording || recordingBusy}><Play size={14} fill="currentColor" /> {running ? 'Running...' : 'Run workflow'}</button>
         </div>
       </header>
 

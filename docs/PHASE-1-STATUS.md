@@ -51,7 +51,8 @@
 - [x] Duplicate and delete actions; protect the required Start node
 - [x] Enable/disable actions; disabled steps are skipped and logged
 - [ ] Copy/paste actions and keyboard shortcuts
-- [ ] Run current action and run from selected action
+- [x] Run from a selected action; earlier actions are skipped without modifying the saved workflow
+- [ ] Run only the current action and restart execution state
 
 ## Current limitations
 - Failure handling currently supports Stop or Continue; branch-based Try/Catch/Finally and custom recovery handlers are not implemented.

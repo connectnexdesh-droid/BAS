@@ -397,14 +397,14 @@ export default function App() {
     }
   };
 
-  const run = async () => {
+  const run = async (startAtNodeId?: string) => {
     if (running || recording || recordingBusy) return;
     setLogs([]);
     setRunning(true);
     setPaused(false);
-    setStatus('Starting ' + target + ' runtime...');
+    setStatus(startAtNodeId ? 'Starting from the selected action...' : 'Starting ' + target + ' runtime...');
     try {
-      const started = await window.bas.automation.start(currentWorkflow(), target);
+      const started = await window.bas.automation.start(currentWorkflow(), target, startAtNodeId);
       if (completedRunIdsRef.current.has(started.runId)) return;
       runIdRef.current = started.runId;
       setRunning(true);
@@ -557,6 +557,7 @@ export default function App() {
                         <span className="scenario-copy"><strong>{node.data.label}</strong><small>{meta?.label ?? node.data.action}{node.data.config.enabled === false ? ' · DISABLED' : ''}</small></span>
                       </button>
                       <div className="scenario-controls">
+                        <button title="Run from here" aria-label={'Run workflow from ' + node.data.label} disabled={running || recording || recordingBusy} onClick={() => void run(node.id)}><Play size={13} /></button>
                         <button title="Move up" aria-label={'Move ' + node.data.label + ' up'} disabled={index <= 1} onClick={() => moveScenarioNode(node.id, -1)}><ChevronUp size={14} /></button>
                         <button title="Move down" aria-label={'Move ' + node.data.label + ' down'} disabled={index === 0 || index >= scenarioNodes.length - 1} onClick={() => moveScenarioNode(node.id, 1)}><ChevronDown size={14} /></button>
                         <button title="Duplicate action" aria-label={'Duplicate ' + node.data.label} disabled={index === 0} onClick={() => duplicateScenarioNode(node.id)}><Copy size={13} /></button>
@@ -566,7 +567,7 @@ export default function App() {
                   );
                 })
               )}
-              <div className="scenario-tip">Select an action to insert new steps immediately after it; click the selected action again to clear selection and append to the end. Use the Flow view for visual connections.</div>
+              <div className="scenario-tip">Select an action to insert new steps immediately after it; click the selected action again to clear selection and append to the end. Use the play control to run from any step. The Flow view remains available.</div>
             </div>
           ) : (
             <div className="flow-area">

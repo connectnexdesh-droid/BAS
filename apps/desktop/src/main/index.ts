@@ -480,9 +480,12 @@ function registerIpc(): void {
     });
   });
 
-  ipcMain.handle('automation:start', async (event, workflow: WorkflowDefinition, target: ExecutionTarget = 'local') => {
+  ipcMain.handle('automation:start', async (event, workflow: WorkflowDefinition, target: ExecutionTarget = 'local', startAtNodeId?: unknown) => {
     validateWorkflow(workflow);
     if (target !== 'local' && target !== 'cloud') throw new Error('Unsupported execution target.');
+    if (startAtNodeId !== undefined && (typeof startAtNodeId !== 'string' || !workflow.nodes.some((node) => node.id === startAtNodeId))) {
+      throw new Error('The selected start action does not exist in this workflow.');
+    }
 
     const control = new ExecutionControl();
     const sender = event.sender;
@@ -510,7 +513,7 @@ function registerIpc(): void {
       } catch {
         control.stop();
       }
-    }, control).then((result) => {
+    }, control, typeof startAtNodeId === 'string' ? startAtNodeId : undefined).then((result) => {
       const active = activeExecutions.get(control.runId);
       if (active?.control === control) activeExecutions.delete(control.runId);
       sender.removeListener('destroyed', onSenderDestroyed);

@@ -21,15 +21,27 @@ export class WorkflowRunner {
     workflow: WorkflowDefinition,
     target: ExecutionTarget,
     emit: LogEmitter,
-    control: ExecutionControl = new ExecutionControl()
+    control: ExecutionControl = new ExecutionControl(),
+    startAtNodeId?: string
   ): Promise<ExecutionResult> {
     const startedAt = new Date().toISOString();
     const runId = control.runId;
     try {
       validateWorkflow(workflow);
       const orderedNodes = getExecutionOrder(workflow);
+      const startIndex = startAtNodeId ? orderedNodes.findIndex((node) => node.id === startAtNodeId) : 0;
+      if (startIndex < 0) throw new Error('The selected start action is not part of this workflow.');
+      const runNodes = orderedNodes.slice(startIndex);
       control.start(workflow.execution?.timeoutMs ?? 0);
-      const result = await this.adapters[target].run(orderedNodes, emit, control, workflow.execution ?? {});
+      if (startIndex > 0) {
+        emit({
+          id: runId + '-partial-start',
+          timestamp: new Date().toISOString(),
+          level: 'info',
+          message: 'Starting from "' + runNodes[0].data.label + '". Skipping ' + startIndex + ' earlier action(s).'
+        });
+      }
+      const result = await this.adapters[target].run(runNodes, emit, control, workflow.execution ?? {});
       await control.checkpoint();
       control.complete();
       return {

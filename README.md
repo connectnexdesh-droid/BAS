@@ -14,7 +14,7 @@ BAS Studio is a Windows-first browser automation development environment for rec
 - Visible browser recorder for navigation, clicks, text fields and single-select controls
 - In-browser selector picker with hover highlighting and one-click CSS selector capture
 - Multi-tab recorder controls: create, focus and close tabs
-- Execution controls: pause, resume, single-step and stop between browser actions
+- Execution controls: pause, resume, single-step, stop and run from a selected scenario action
 - Workflow-wide execution deadlines with browser-context cancellation
 - Stop/continue failure policies at workflow and individual-action level
 - Per-action timeout controls and bounded retries for safe actions on transient timeout/network failures

@@ -114,7 +114,8 @@ The current runner supports only a single sequential path and a small action set
 - [x] Duplicate and delete actions while protecting the required Start action.
 - [x] Disable/enable individual actions; disabled actions are logged and skipped by the runtime.
 - [ ] Copy/paste actions and support clipboard shortcuts.
-- [ ] Run current action, run from selected action and restart execution state.
+- [x] Run the workflow from any selected action, skipping earlier actions while retaining the full workflow definition.
+- [ ] Run only the current action and restart execution state.
 - Group actions, add comments, bookmarks and searchable action names.
 - Toolbox grouped by Browser, Logic, Variables, Resources, HTTP, Database, Email, Files and Modules.
 - Function Manager and reusable function calls.

@@ -6,7 +6,7 @@ export const ACTION_TIMEOUT_MIN_MS = 100;
 export const ACTION_TIMEOUT_MAX_MS = 120_000;
 export const ACTION_RETRY_MAX = 3;
 export const TIMED_ACTIONS: readonly ActionType[] = [
-  'openUrl', 'click', 'typeText', 'selectOption', 'newTab', 'switchTab', 'closeTab', 'screenshot'
+  'openUrl', 'click', 'typeText', 'selectOption', 'newTab', 'screenshot'
 ];
 export const RETRYABLE_ACTIONS: readonly ActionType[] = ['openUrl', 'typeText', 'selectOption', 'screenshot'];
 

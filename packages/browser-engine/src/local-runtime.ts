@@ -24,7 +24,7 @@ function number(node: WorkflowNodeDefinition, key: string, fallback: number): nu
 function isTransientError(error: unknown): boolean {
   if (error instanceof Error && error.name === 'TimeoutError') return true;
   const message = error instanceof Error ? error.message : String(error);
-  return /Timeout \\d+ms exceeded|net::ERR_(?:CONNECTION|TIMED_OUT|NETWORK_CHANGED|NAME_NOT_RESOLVED|INTERNET_DISCONNECTED)|ECONNRESET|ETIMEDOUT/i.test(message);
+  return /Timeout \d+ms exceeded|net::ERR_(?:CONNECTION|TIMED_OUT|NETWORK_CHANGED|NAME_NOT_RESOLVED|INTERNET_DISCONNECTED)|ECONNRESET|ETIMEDOUT/i.test(message);
 }
 
 export class LocalPlaywrightRuntime implements RuntimeAdapter {
@@ -194,6 +194,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             break;
           default:
             throw new Error('Unsupported action: ' + String(node.action));
+        }
             break;
           } catch (error) {
             if (error instanceof ExecutionCancelledError) throw error;

@@ -31,7 +31,7 @@
 - [x] Pause/resume between browser actions
 - [x] Stop after the active Playwright action settles
 - [x] Per-window execution ownership checks
-- [x] Per-action browser timeouts (100–120,000 ms)
+- [x] Per-action navigation, selector and screenshot timeouts (100–120,000 ms)
 - [x] Bounded retries for Open URL, Type Text, Select Option and Screenshot on transient failures
 - [x] No automatic retries for click/tab actions with possible duplicate side effects
 - [ ] Workflow-wide timeout and configurable failure routing

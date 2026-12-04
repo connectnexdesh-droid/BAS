@@ -187,3 +187,21 @@ footer span:first-child { color: #66cba6; }
   .scenario-tools { align-items:stretch; }
   .scenario-tools button { flex:1 1 auto; justify-content:center; }
 }
+
+/* Phase 2G: collapsible action groups */
+.scenario-section { max-width:780px; margin:0 auto; }
+.scenario-group-header { min-height:39px; display:flex; align-items:center; justify-content:space-between; gap:10px; margin:14px 0 7px; padding:5px 8px; border:1px solid #344968; border-radius:7px; background:#14233a; }
+.scenario-group-toggle { min-width:0; flex:1; display:flex; align-items:center; gap:8px; padding:3px; border:0; color:#dce8fa; background:transparent; text-align:left; }
+.scenario-group-toggle strong { overflow:hidden; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+.scenario-group-toggle small { flex:0 0 auto; color:#7d91ae; font:8px 'DM Mono',monospace; }
+.scenario-group-controls { display:flex; align-items:center; gap:5px; }
+.scenario-group-controls button { height:26px; display:flex; align-items:center; gap:5px; padding:0 8px; border:1px solid #344967; border-radius:5px; color:#b9cce8; background:#1a2d49; font-size:8px; white-space:nowrap; }
+.scenario-group-controls button:hover:not(:disabled) { border-color:#6e94d1; background:#243e62; }
+.scenario-group-controls button:disabled { opacity:.35; cursor:not-allowed; }
+.field-hint { color:#778ca9; font-size:8px; line-height:1.5; }
+@media (max-width: 1150px) {
+  .scenario-section { max-width:100%; }
+  .scenario-group-header { align-items:flex-start; flex-direction:column; }
+  .scenario-group-controls { width:100%; }
+  .scenario-group-controls button { flex:1; justify-content:center; }
+}

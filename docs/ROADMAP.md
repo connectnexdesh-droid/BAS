@@ -117,13 +117,13 @@ The current runner supports only a single sequential path and a small action set
 - [x] Keyboard shortcuts: Ctrl+C, Ctrl+V, Ctrl+D, Delete/Backspace and Alt+Arrow Up/Down.
 - [x] Multi-select actions with Shift+click ranges and Ctrl+click toggles.
 - [x] Copy/paste, duplicate, delete and reorder selected action blocks.
-- [ ] Add collapsible action groups and group-level execution controls.
+- [x] Group adjacent actions by name and collapse/expand group sections.
+- [x] Run a whole group or enable/disable all actions in a group.
 - [x] Run the workflow from any selected action, skipping earlier actions while retaining the full workflow definition.
 - [x] Run only the selected action without changing the saved scenario.
 - [ ] Restart execution state from a selected action and preserve step history.
 - [x] Add per-action comments and bookmarks, persisted with the workflow.
 - [x] Search actions by name, action type or comment.
-- [ ] Add collapsible action groups and group-level execution controls.
 - Toolbox grouped by Browser, Logic, Variables, Resources, HTTP, Database, Email, Files and Modules.
 - Function Manager and reusable function calls.
 - Keep an optional graph/flow view for users who prefer it, but do not make an n8n-style graph the only editor.

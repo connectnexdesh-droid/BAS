@@ -10,6 +10,7 @@ BAS Studio is a Windows-first browser automation development environment for rec
 - Multi-select with Shift+click ranges or Ctrl+click toggles; copy/paste, duplicate, delete and reorder action blocks
 - Keyboard shortcuts: Ctrl+C/Ctrl+V, Ctrl+D, Delete and Alt+Arrow Up/Down
 - Per-action comments and bookmarks, plus search by action name, type or comment
+- Collapsible action groups with group-level run and enable/disable controls
 - Action palette, node configuration inspector, and execution console
 - Versioned workflow schema, validation, and deterministic sequential execution ordering
 - Workflow JSON save/load using native Windows dialogs

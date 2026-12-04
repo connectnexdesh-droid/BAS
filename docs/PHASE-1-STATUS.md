@@ -55,7 +55,8 @@
 - [x] Keyboard shortcuts: Ctrl+C, Ctrl+V, Ctrl+D, Delete/Backspace and Alt+Arrow Up/Down
 - [x] Multi-select actions with Shift+click ranges and Ctrl+click toggles
 - [x] Copy/paste, duplicate, delete and reorder selected action blocks
-- [ ] Add collapsible action groups and group-level execution controls
+- [x] Group adjacent actions by name and collapse/expand group sections
+- [x] Run a whole group or enable/disable all actions in a group
 - [x] Add per-action comments and bookmarks; preserve them in workflow JSON
 - [x] Search actions by name, type or comment
 - [ ] Add collapsible action groups
@@ -71,7 +72,7 @@
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2G — Scenario Editor:** add collapsible action groups and group-level execution controls.
+**Phase 2G — Scenario Editor:** add action-group nesting, reusable group templates and richer group-level controls.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.
@@ -87,3 +88,4 @@
 11. Add a comment and bookmark to an action, save/reopen the workflow, and confirm both persist.
 12. Search by action name, action type and comment; confirm filtering does not change execution order.
 13. Shift-select a range, Ctrl-select individual actions, then copy/paste, duplicate, delete and reorder the block.
+14. Assign the same group name to adjacent actions; collapse the group, run it, and toggle all its actions on/off.

@@ -96,6 +96,10 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
     if (comment !== undefined && typeof comment !== 'string') {
       throw new Error('Action comment must be text on node ' + node.id + '.');
     }
+    const groupName = node.data.config.groupName;
+    if (groupName !== undefined && (typeof groupName !== 'string' || groupName.length > 64)) {
+      throw new Error('Action group name must be text with a maximum of 64 characters on node ' + node.id + '.');
+    }
     const bookmarked = node.data.config.bookmarked;
     if (bookmarked !== undefined && typeof bookmarked !== 'boolean') {
       throw new Error('Action bookmark must be true or false on node ' + node.id + '.');

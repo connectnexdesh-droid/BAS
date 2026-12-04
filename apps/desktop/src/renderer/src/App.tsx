@@ -3,7 +3,7 @@ import { ReactFlow,
   addEdge, Background, BackgroundVariant, Controls, MiniMap, MarkerType,
   useEdgesState, useNodesState, type Connection, type Edge, type Node
 } from '@xyflow/react';
-import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, PanelTopClose, ChevronUp, ChevronDown, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2, Bookmark, Search } from 'lucide-react';
+import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, PanelTopClose, ChevronUp, ChevronDown, ChevronRight, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2, Bookmark, Search } from 'lucide-react';
 import {
   ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, ACTION_TIMEOUT_MAX_MS, ACTION_TIMEOUT_MIN_MS,
   RETRYABLE_ACTIONS, TIMED_ACTIONS, WORKFLOW_TIMEOUT_MAX_MS,
@@ -88,6 +88,7 @@ export default function App() {
   const [editorView, setEditorView] = useState<'scenario' | 'flow'>('scenario');
   const [clipboardNodes, setClipboardNodes] = useState<CanvasNode[]>([]);
   const [scenarioSearch, setScenarioSearch] = useState('');
+  const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
   const runIdRef = useRef<string | null>(null);
   const completedRunIdsRef = useRef(new Set<string>());
 
@@ -170,6 +171,23 @@ export default function App() {
     });
   }, [scenarioNodes, scenarioSearch]);
 
+  const scenarioSections = useMemo(() => {
+    const sections: Array<{ key: string; groupName: string | null; nodes: CanvasNode[]; visibleNodes: CanvasNode[] }> = [];
+    for (const node of scenarioNodes) {
+      const groupName = typeof node.data.config.groupName === 'string' ? node.data.config.groupName.trim() : '';
+      const previous = sections[sections.length - 1];
+      if (groupName && previous?.groupName === groupName) {
+        previous.nodes.push(node);
+      } else {
+        sections.push({ key: groupName ? groupName + ':' + node.id : node.id, groupName: groupName || null, nodes: [node], visibleNodes: [] });
+      }
+    }
+    const visibleIds = new Set(visibleScenarioNodes.map((node) => node.id));
+    return sections
+      .map((section) => ({ ...section, visibleNodes: section.nodes.filter((node) => visibleIds.has(node.id)) }))
+      .filter((section) => section.visibleNodes.length > 0);
+  }, [scenarioNodes, visibleScenarioNodes]);
+
   const applyScenarioOrder = (ordered: CanvasNode[], arrange = true) => {
     const positioned = arrange ? ordered.map((node, index) => ({
       ...node,
@@ -183,6 +201,20 @@ export default function App() {
       animated: true,
       markerEnd: { type: MarkerType.ArrowClosed }
     })));
+  };
+
+  const toggleScenarioGroup = (key: string) => {
+    setCollapsedGroups((current) => current.includes(key)
+      ? current.filter((item) => item !== key)
+      : [...current, key]);
+  };
+
+  const setScenarioGroupEnabled = (nodeIds: string[], enabled: boolean) => {
+    const ids = new Set(nodeIds);
+    setNodes((items) => items.map((node) => ids.has(node.id)
+      ? { ...node, data: { ...node.data, config: { ...node.data.config, enabled } } }
+      : node));
+    setStatus(enabled ? 'All actions in the group enabled' : 'All actions in the group disabled');
   };
 
   const moveScenarioNode = (nodeId: string, direction: -1 | 1) => {
@@ -768,33 +800,52 @@ export default function App() {
               ) : visibleScenarioNodes.length === 0 ? (
                 <div className="empty">No actions match “{scenarioSearch}”. Try another name, action type or comment.</div>
               ) : (
-                visibleScenarioNodes.map((node) => {
-                  const index = scenarioNodes.findIndex((item) => item.id === node.id);
-                  const meta = actionButtons.find((item) => item.action === node.data.action);
-                  const Icon = meta?.icon ?? Workflow;
-                  return (
-                    <div className={'scenario-row' + (selectedIds.includes(node.id) ? ' selected' : '') + (node.data.config.enabled === false ? ' disabled' : '')} key={node.id}>
-                      <button className="scenario-row-main" aria-pressed={selectedIds.includes(node.id)} onClick={(event) => selectScenarioNode(node.id, event)}>
-                        <span className="scenario-index">{index === 0 ? 'START' : String(index).padStart(2, '0')}</span>
-                        <span className="scenario-icon"><Icon size={15} /></span>
-                        <span className="scenario-copy">
-                          <strong>{node.data.label}{node.data.config.bookmarked === true && <Bookmark size={11} className="scenario-bookmark" fill="currentColor" />}</strong>
-                          <small>{meta?.label ?? node.data.action}{node.data.config.enabled === false ? ' · DISABLED' : ''}</small>
-                          {typeof node.data.config.comment === 'string' && node.data.config.comment.trim() !== '' && <small className="scenario-comment">{node.data.config.comment}</small>}
-                        </span>
-                      </button>
-                      <div className="scenario-controls">
-                        <button title="Run from here" aria-label={'Run workflow from ' + node.data.label} disabled={running || recording || recordingBusy} onClick={() => void run(node.id)}><Play size={13} /></button>
-                        <button title="Run only this action" aria-label={'Run only ' + node.data.label} disabled={running || recording || recordingBusy || node.data.action === 'start'} onClick={() => void run(node.id, node.id)}><StepForward size={13} /></button>
-                        <button title="Move up" aria-label={'Move ' + node.data.label + ' up'} disabled={index <= 1} onClick={() => moveScenarioNode(node.id, -1)}><ChevronUp size={14} /></button>
-                        <button title="Move down" aria-label={'Move ' + node.data.label + ' down'} disabled={index === 0 || index >= scenarioNodes.length - 1} onClick={() => moveScenarioNode(node.id, 1)}><ChevronDown size={14} /></button>
-                        <button title="Copy action" aria-label={'Copy ' + node.data.label} disabled={index === 0} onClick={() => copyScenarioNodes([node.id])}><ClipboardCopy size={13} /></button>
-                        <button title="Duplicate action" aria-label={'Duplicate ' + node.data.label} disabled={index === 0} onClick={() => duplicateScenarioNode(node.id)}><CopyPlus size={13} /></button>
-                        <button title="Delete action" aria-label={'Delete ' + node.data.label} disabled={index === 0} onClick={() => deleteScenarioNode(node.id)}><Trash2 size={13} /></button>
+                scenarioSections.map((section) => (
+                  <div className="scenario-section" key={section.key}>
+                    {section.groupName && (
+                      <div className="scenario-group-header">
+                        <button className="scenario-group-toggle" aria-expanded={!collapsedGroups.includes(section.key)} onClick={() => toggleScenarioGroup(section.key)}>
+                          {collapsedGroups.includes(section.key) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                          <strong>{section.groupName}</strong>
+                          <small>{section.nodes.length} ACTION{section.nodes.length === 1 ? '' : 'S'}</small>
+                        </button>
+                        <div className="scenario-group-controls">
+                          <button title="Run this group" disabled={running || recording || recordingBusy || scenarioSearch.trim().length > 0} onClick={() => void run(section.nodes[0].id, section.nodes[section.nodes.length - 1].id)}><Play size={12} /> Run group</button>
+                          <button title={section.nodes.every((node) => node.data.config.enabled === false) ? 'Enable group' : 'Disable group'} disabled={running || recording || recordingBusy} onClick={() => setScenarioGroupEnabled(section.nodes.map((node) => node.id), section.nodes.every((node) => node.data.config.enabled === false))}>
+                            {section.nodes.every((node) => node.data.config.enabled === false) ? 'Enable all' : 'Disable all'}
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })
+                    )}
+                    {(!section.groupName || !collapsedGroups.includes(section.key)) && section.visibleNodes.map((node) => {
+                      const index = scenarioNodes.findIndex((item) => item.id === node.id);
+                      const meta = actionButtons.find((item) => item.action === node.data.action);
+                      const Icon = meta?.icon ?? Workflow;
+                      return (
+                        <div className={'scenario-row' + (selectedIds.includes(node.id) ? ' selected' : '') + (node.data.config.enabled === false ? ' disabled' : '')} key={node.id}>
+                          <button className="scenario-row-main" aria-pressed={selectedIds.includes(node.id)} onClick={(event) => selectScenarioNode(node.id, event)}>
+                            <span className="scenario-index">{index === 0 ? 'START' : String(index).padStart(2, '0')}</span>
+                            <span className="scenario-icon"><Icon size={15} /></span>
+                            <span className="scenario-copy">
+                              <strong>{node.data.label}{node.data.config.bookmarked === true && <Bookmark size={11} className="scenario-bookmark" fill="currentColor" />}</strong>
+                              <small>{meta?.label ?? node.data.action}{node.data.config.enabled === false ? ' · DISABLED' : ''}</small>
+                              {typeof node.data.config.comment === 'string' && node.data.config.comment.trim() !== '' && <small className="scenario-comment">{node.data.config.comment}</small>}
+                            </span>
+                          </button>
+                          <div className="scenario-controls">
+                            <button title="Run from here" aria-label={'Run workflow from ' + node.data.label} disabled={running || recording || recordingBusy} onClick={() => void run(node.id)}><Play size={13} /></button>
+                            <button title="Run only this action" aria-label={'Run only ' + node.data.label} disabled={running || recording || recordingBusy || node.data.action === 'start'} onClick={() => void run(node.id, node.id)}><StepForward size={13} /></button>
+                            <button title="Move up" aria-label={'Move ' + node.data.label + ' up'} disabled={index <= 1} onClick={() => moveScenarioNode(node.id, -1)}><ChevronUp size={14} /></button>
+                            <button title="Move down" aria-label={'Move ' + node.data.label + ' down'} disabled={index === 0 || index >= scenarioNodes.length - 1} onClick={() => moveScenarioNode(node.id, 1)}><ChevronDown size={14} /></button>
+                            <button title="Copy action" aria-label={'Copy ' + node.data.label} disabled={index === 0} onClick={() => copyScenarioNodes([node.id])}><ClipboardCopy size={13} /></button>
+                            <button title="Duplicate action" aria-label={'Duplicate ' + node.data.label} disabled={index === 0} onClick={() => duplicateScenarioNode(node.id)}><CopyPlus size={13} /></button>
+                            <button title="Delete action" aria-label={'Delete ' + node.data.label} disabled={index === 0} onClick={() => deleteScenarioNode(node.id)}><Trash2 size={13} /></button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))
               )}
               <div className="scenario-tip">Click to select one action, Shift+click for a range, or Ctrl+click to add/remove individual actions. Copy, duplicate, delete, move or paste the selected block. New steps are inserted after the selected range.</div>
               <div className="scenario-shortcuts">
@@ -858,6 +909,10 @@ export default function App() {
               <label>Node name<input value={selected.data.label} onChange={(event) => updateSelected('label', event.target.value)} /></label>
               <label>Action type<div className="readonly">{selected.data.action}</div></label>
               <label>Action comment<textarea rows={3} placeholder="Add a note about what this action does..." value={String(selected.data.config.comment ?? '')} onChange={(event) => updateSelected('comment', event.target.value)} /></label>
+              {selected.data.action !== 'start' && <label>Action group
+                <input type="text" maxLength={64} placeholder="e.g. Login or Checkout" value={String(selected.data.config.groupName ?? '')} onChange={(event) => updateSelected('groupName', event.target.value)} />
+                <span className="field-hint">Use the same group name on adjacent actions to create a collapsible section.</span>
+              </label>}
               <label className="toggle-row">
                 <span>Bookmark this action</span>
                 <input type="checkbox" checked={selected.data.config.bookmarked === true} onChange={(event) => updateSelected('bookmarked', event.target.checked)} />

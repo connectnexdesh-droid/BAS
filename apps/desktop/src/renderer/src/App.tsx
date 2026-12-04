@@ -983,6 +983,37 @@ export default function App() {
                 </label>}
                 <div className="hint">Registers a persistent listener on the currently active tab. Add it before the action that opens a dialog. It remains active until replaced or the workflow ends. Dialogs of a different selected type are dismissed automatically so they cannot block the browser.</div>
               </>}
+              {['click', 'doubleClick', 'rightClick', 'hover', 'dragDrop'].includes(selected.data.action) && <>
+                <label>Pointer input mode
+                  <select value={String(selected.data.config.inputMode ?? 'locator')} onChange={(event) => updateSelected('inputMode', event.target.value)}>
+                    <option value="locator">Locator action (auto-wait)</option>
+                    <option value="mouse">Mouse API (coordinates)</option>
+                  </select>
+                </label>
+                <div className="hint">Mouse API scrolls the target into view and sends pointer events at its centre. Locator mode provides Playwright actionability checks and is recommended for most pages.</div>
+              </>}
+              {selected.data.action === 'typeText' && <>
+                <label>Text input mode
+                  <select value={String(selected.data.config.inputMode ?? 'fill')} onChange={(event) => updateSelected('inputMode', event.target.value)}>
+                    <option value="fill">Fill field (fast)</option>
+                    <option value="type">Type sequentially (keyboard events)</option>
+                    <option value="insertText">Insert text (without key events)</option>
+                  </select>
+                </label>
+                <div className="hint">Sequential typing emits keyboard events. Insert Text writes into the focused field without keydown/keyup events. Automatic retries are only available for Fill Field mode.</div>
+              </>}
+              {selected.data.action === 'pressKey' && <>
+                <label>Keyboard target
+                  <select value={String(selected.data.config.keyboardMode ?? 'page')} onChange={(event) => updateSelected('keyboardMode', event.target.value)}>
+                    <option value="page">Currently focused page element</option>
+                    <option value="element">CSS selector target</option>
+                  </select>
+                </label>
+                {selected.data.config.keyboardMode === 'element' && <label>Target element CSS selector
+                  <input type="text" value={String(selected.data.config.selector ?? '')} onChange={(event) => updateSelected('selector', event.target.value)} />
+                </label>}
+                <div className="hint">Page mode sends the key to the current focus. Element mode focuses the selected element and sends the key there; it also supports the configured iframe chain.</div>
+              </>}
               {selected.data.action === 'click' && <>
                 <label>JavaScript dialog handling
                   <select value={String(selected.data.config.dialogAction ?? 'none')} onChange={(event) => updateSelected('dialogAction', event.target.value)}>
@@ -1011,7 +1042,7 @@ export default function App() {
                 </label>}
                 <div className="hint">When enabled, this action waits for a full-page or same-document navigation and records the response status when available. It fails if no navigation occurs before the action timeout.</div>
               </>}
-              {selected && ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'dragDrop', 'typeText', 'selectOption', 'waitForElement'].includes(selected.data.action) && <label>Frame selector chain (optional)
+              {selected && ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'dragDrop', 'typeText', 'selectOption', 'waitForElement', 'pressKey'].includes(selected.data.action) && (selected.data.action !== 'pressKey' || selected.data.config.keyboardMode === 'element') && <label>Frame selector chain (optional)
                 <input type="text" maxLength={512} placeholder="iframe[name='outer'] || iframe[name='inner']" value={String(selected.data.config.frameSelector ?? '')} onChange={(event) => updateSelected('frameSelector', event.target.value)} />
                 <span className="field-hint">Leave blank for the main page. Enter an iframe CSS selector to target elements inside that frame.</span>
               </label>}
@@ -1108,7 +1139,7 @@ export default function App() {
               {selected.data.action === 'check' && <div className="hint">Checks a checkbox or radio input. The target must be a supported checkbox/radio element.</div>}
               {selected.data.action === 'uncheck' && <div className="hint">Unchecks a checkbox. Radio inputs cannot be unchecked; use another radio option instead.</div>}
               {selected.data.action === 'scroll' && <div className="hint">Scrolls the active page by the selected pixel distance. Positive and negative direction is handled automatically.</div>}
-              {selected && ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'dragDrop', 'typeText', 'selectOption', 'waitForElement'].includes(selected.data.action) && String(selected.data.config.frameSelector ?? '').trim() !== '' && <div className="hint">Use one CSS selector for a single iframe, or separate nested iframe selectors with || from outermost to innermost (maximum 8 levels). Example: iframe[name='outer'] || iframe[name='inner']. The selector picker opens inside the configured iframe chain.</div>}
+              {selected && ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'dragDrop', 'typeText', 'selectOption', 'waitForElement', 'pressKey'].includes(selected.data.action) && (selected.data.action !== 'pressKey' || selected.data.config.keyboardMode === 'element') && String(selected.data.config.frameSelector ?? '').trim() !== '' && <div className="hint">Use one CSS selector for a single iframe, or separate nested iframe selectors with || from outermost to innermost (maximum 8 levels). Example: iframe[name='outer'] || iframe[name='inner']. The selector picker opens inside the configured iframe chain.</div>}
               {selected.data.action === 'waitForElement' && <div className="hint">Waits for an element to become visible, hidden, attached or detached. Supports the optional iframe selector.</div>}
               {selected.data.action === 'uploadFile' && <div className="hint">Uploads the selected local file to a file input. The absolute path is stored in this workflow and may need to be selected again on another PC.</div>}
               {selected.data.action === 'downloadFile' && <div className="hint">Clicks the selected element, waits for a browser download and saves it to the chosen destination. The save path is local to this PC.</div>}

@@ -38,6 +38,16 @@ function elementLocator(page: Page, node: WorkflowNodeDefinition, selector: stri
   return frame.locator(selector).first();
 }
 
+async function elementCenter(page: Page, node: WorkflowNodeDefinition, selector: string, timeoutMs: number): Promise<{ x: number; y: number }> {
+  const locator = elementLocator(page, node, selector);
+  await locator.scrollIntoViewIfNeeded({ timeout: timeoutMs });
+  const box = await locator.boundingBox();
+  if (!box || box.width <= 0 || box.height <= 0) {
+    throw new Error('Could not determine a visible mouse target for selector: ' + selector);
+  }
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
 async function performWithNavigationWait(
   page: Page,
   node: WorkflowNodeDefinition,
@@ -165,7 +175,9 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
           continue;
         }
         const timeoutMs = number(node, 'timeoutMs', ACTION_TIMEOUT_DEFAULT_MS);
-        const retryCount = RETRYABLE_ACTIONS.includes(node.action)
+        const retrySafe = RETRYABLE_ACTIONS.includes(node.action)
+          && !(node.action === 'typeText' && text(node, 'inputMode', 'fill') !== 'fill');
+        const retryCount = retrySafe
           ? Math.min(ACTION_RETRY_MAX, Math.max(0, number(node, 'retryCount', 0)))
           : 0;
         if (TIMED_ACTIONS.includes(node.action)) {
@@ -372,8 +384,15 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
               activePage.on('dialog', handleDialog);
             }
             try {
-              await performWithNavigationWait(activePage, node, timeoutMs, emit,
-                () => elementLocator(activePage, node, selector).click({ timeout: timeoutMs }));
+              await performWithNavigationWait(activePage, node, timeoutMs, emit, async () => {
+                if (text(node, 'inputMode', 'locator') === 'mouse') {
+                  const point = await elementCenter(activePage, node, selector, timeoutMs);
+                  await activePage.mouse.move(point.x, point.y);
+                  await activePage.mouse.click(point.x, point.y);
+                } else {
+                  await elementLocator(activePage, node, selector).click({ timeout: timeoutMs });
+                }
+              });
             } finally {
               if (dialogAction !== 'none') {
                 activePage.off('dialog', handleDialog);
@@ -389,21 +408,38 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
           case 'doubleClick': {
             const selector = text(node, 'selector').trim();
             if (!selector) throw new Error('Double Click Element requires a CSS selector.');
-            await elementLocator(page, node, selector).dblclick({ timeout: timeoutMs });
+            if (text(node, 'inputMode', 'locator') === 'mouse') {
+              const point = await elementCenter(page, node, selector, timeoutMs);
+              await page.mouse.move(point.x, point.y);
+              await page.mouse.dblclick(point.x, point.y);
+            } else {
+              await elementLocator(page, node, selector).dblclick({ timeout: timeoutMs });
+            }
             emitLog(emit, 'success', 'Double-clicked ' + selector, node.id);
             break;
           }
           case 'rightClick': {
             const selector = text(node, 'selector').trim();
             if (!selector) throw new Error('Right Click Element requires a CSS selector.');
-            await elementLocator(page, node, selector).click({ button: 'right', timeout: timeoutMs });
+            if (text(node, 'inputMode', 'locator') === 'mouse') {
+              const point = await elementCenter(page, node, selector, timeoutMs);
+              await page.mouse.move(point.x, point.y);
+              await page.mouse.click(point.x, point.y, { button: 'right' });
+            } else {
+              await elementLocator(page, node, selector).click({ button: 'right', timeout: timeoutMs });
+            }
             emitLog(emit, 'success', 'Right-clicked ' + selector, node.id);
             break;
           }
           case 'hover': {
             const selector = text(node, 'selector').trim();
             if (!selector) throw new Error('Hover Element requires a CSS selector.');
-            await elementLocator(page, node, selector).hover({ timeout: timeoutMs });
+            if (text(node, 'inputMode', 'locator') === 'mouse') {
+              const point = await elementCenter(page, node, selector, timeoutMs);
+              await page.mouse.move(point.x, point.y);
+            } else {
+              await elementLocator(page, node, selector).hover({ timeout: timeoutMs });
+            }
             emitLog(emit, 'success', 'Hovered over ' + selector, node.id);
             break;
           }
@@ -462,7 +498,15 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             if (!key) throw new Error('Press Key requires a key name.');
             const activePage = page;
             if (!activePage) throw new Error('No active browser tab is available.');
-            await performWithNavigationWait(activePage, node, timeoutMs, emit, () => activePage.keyboard.press(key));
+            const keyboardMode = text(node, 'keyboardMode', 'page');
+            if (keyboardMode === 'element') {
+              const selector = text(node, 'selector').trim();
+              if (!selector) throw new Error('Element keyboard mode requires a CSS selector.');
+              await performWithNavigationWait(activePage, node, timeoutMs, emit,
+                () => elementLocator(activePage, node, selector).press(key, { timeout: timeoutMs }));
+            } else {
+              await performWithNavigationWait(activePage, node, timeoutMs, emit, () => activePage.keyboard.press(key));
+            }
             emitLog(emit, 'success', 'Pressed key ' + key + '.', node.id);
             break;
           }
@@ -470,7 +514,26 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             const sourceSelector = text(node, 'sourceSelector').trim();
             const targetSelector = text(node, 'targetSelector').trim();
             if (!sourceSelector || !targetSelector) throw new Error('Drag and Drop requires source and target CSS selectors.');
-            await elementLocator(page, node, sourceSelector).dragTo(elementLocator(page, node, targetSelector), { timeout: timeoutMs });
+            if (text(node, 'inputMode', 'locator') === 'mouse') {
+              const sourceLocator = elementLocator(page, node, sourceSelector);
+              const targetLocator = elementLocator(page, node, targetSelector);
+              await sourceLocator.scrollIntoViewIfNeeded({ timeout: timeoutMs });
+              await targetLocator.scrollIntoViewIfNeeded({ timeout: timeoutMs });
+              const sourceBox = await sourceLocator.boundingBox();
+              const targetBox = await targetLocator.boundingBox();
+              if (!sourceBox || !targetBox) throw new Error('Could not determine visible mouse coordinates for the drag source and target.');
+              const source = { x: sourceBox.x + sourceBox.width / 2, y: sourceBox.y + sourceBox.height / 2 };
+              const target = { x: targetBox.x + targetBox.width / 2, y: targetBox.y + targetBox.height / 2 };
+              await page.mouse.move(source.x, source.y);
+              await page.mouse.down();
+              try {
+                await page.mouse.move(target.x, target.y, { steps: 12 });
+              } finally {
+                await page.mouse.up().catch(() => undefined);
+              }
+            } else {
+              await elementLocator(page, node, sourceSelector).dragTo(elementLocator(page, node, targetSelector), { timeout: timeoutMs });
+            }
             emitLog(emit, 'success', 'Dragged ' + sourceSelector + ' to ' + targetSelector, node.id);
             break;
           }
@@ -486,8 +549,18 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
           case 'typeText': {
             const selector = text(node, 'selector').trim();
             if (!selector) throw new Error('Type Text requires a CSS selector.');
-            await elementLocator(page, node, selector).fill(text(node, 'text'), { timeout: timeoutMs });
-            emitLog(emit, 'success', 'Filled ' + selector, node.id);
+            const inputMode = text(node, 'inputMode', 'fill');
+            const locator = elementLocator(page, node, selector);
+            const value = text(node, 'text');
+            if (inputMode === 'type') {
+              await locator.pressSequentially(value, { timeout: timeoutMs });
+            } else if (inputMode === 'insertText') {
+              await locator.focus({ timeout: timeoutMs });
+              await page.keyboard.insertText(value);
+            } else {
+              await locator.fill(value, { timeout: timeoutMs });
+            }
+            emitLog(emit, 'success', (inputMode === 'fill' ? 'Filled ' : inputMode === 'type' ? 'Typed sequentially into ' : 'Inserted text into ') + selector, node.id);
             break;
           }
           case 'selectOption': {

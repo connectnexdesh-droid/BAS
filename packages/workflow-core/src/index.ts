@@ -23,19 +23,19 @@ const defaults: Record<ActionType, { label: string; config: Record<string, strin
   waitForNavigation: { label: 'Wait for Navigation', config: { state: 'domcontentloaded' } },
   waitForPopup: { label: 'Wait for Popup', config: { tabName: 'popup', state: 'domcontentloaded' } },
   listenForDialog: { label: 'Listen for Dialog', config: { dialogType: 'any', dialogAction: 'accept', dialogPromptText: '' } },
-  click: { label: 'Click Element', config: { selector: 'button', waitForNavigation: false, navigationWaitUntil: 'domcontentloaded', dialogAction: 'none', dialogPromptText: '' } },
-  doubleClick: { label: 'Double Click Element', config: { selector: 'button' } },
-  rightClick: { label: 'Right Click Element', config: { selector: 'button' } },
-  hover: { label: 'Hover Element', config: { selector: 'button' } },
+  click: { label: 'Click Element', config: { selector: 'button', inputMode: 'locator', waitForNavigation: false, navigationWaitUntil: 'domcontentloaded', dialogAction: 'none', dialogPromptText: '' } },
+  doubleClick: { label: 'Double Click Element', config: { selector: 'button', inputMode: 'locator' } },
+  rightClick: { label: 'Right Click Element', config: { selector: 'button', inputMode: 'locator' } },
+  hover: { label: 'Hover Element', config: { selector: 'button', inputMode: 'locator' } },
   clearField: { label: 'Clear Field', config: { selector: 'input' } },
   check: { label: 'Check Checkbox / Radio', config: { selector: 'input[type="checkbox"]' } },
   uncheck: { label: 'Uncheck Checkbox', config: { selector: 'input[type="checkbox"]' } },
   uploadFile: { label: 'Upload File', config: { selector: 'input[type="file"]', filePath: '' } },
   downloadFile: { label: 'Download File', config: { selector: 'a[download]', savePath: '' } },
-  pressKey: { label: 'Press Key', config: { key: 'Enter', waitForNavigation: false, navigationWaitUntil: 'domcontentloaded' } },
-  dragDrop: { label: 'Drag and Drop', config: { sourceSelector: '[draggable="true"]', targetSelector: '.drop-target' } },
+  pressKey: { label: 'Press Key', config: { key: 'Enter', keyboardMode: 'page', selector: '', waitForNavigation: false, navigationWaitUntil: 'domcontentloaded' } },
+  dragDrop: { label: 'Drag and Drop', config: { sourceSelector: '[draggable="true"]', targetSelector: '.drop-target', inputMode: 'locator' } },
   scroll: { label: 'Scroll Page', config: { direction: 'down', distancePx: 600 } },
-  typeText: { label: 'Type Text', config: { selector: 'input', text: 'Hello world' } },
+  typeText: { label: 'Type Text', config: { selector: 'input', text: 'Hello world', inputMode: 'fill' } },
   selectOption: { label: 'Select Option', config: { selector: 'select', value: 'option-value', waitForNavigation: false, navigationWaitUntil: 'domcontentloaded' } },
   newTab: { label: 'New Tab', config: { tabName: 'tab2', url: '' } },
   switchTab: { label: 'Switch Tab', config: { tabName: 'main' } },
@@ -160,9 +160,38 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
       }
     }
 
-    const frameAwareActions: ActionType[] = ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'dragDrop', 'typeText', 'selectOption', 'waitForElement'];
+    const pointerInputActions: ActionType[] = ['click', 'doubleClick', 'rightClick', 'hover', 'dragDrop'];
+    if (pointerInputActions.includes(node.action)) {
+      const inputMode = node.data.config.inputMode ?? 'locator';
+      if (inputMode !== 'locator' && inputMode !== 'mouse') {
+        throw new Error('Pointer input mode must be locator or mouse on node ' + node.id + '.');
+      }
+    }
+    if (node.action === 'typeText') {
+      const inputMode = node.data.config.inputMode ?? 'fill';
+      if (inputMode !== 'fill' && inputMode !== 'type' && inputMode !== 'insertText') {
+        throw new Error('Text input mode must be fill, type or insertText on node ' + node.id + '.');
+      }
+      if (typeof node.data.config.retryCount === 'number' && node.data.config.retryCount > 0 && inputMode !== 'fill') {
+        throw new Error('Automatic retries are only safe for Fill Field text input mode on node ' + node.id + '.');
+      }
+    }
+    if (node.action === 'pressKey') {
+      const keyboardMode = node.data.config.keyboardMode ?? 'page';
+      if (keyboardMode !== 'page' && keyboardMode !== 'element') {
+        throw new Error('Keyboard target must be page or element on node ' + node.id + '.');
+      }
+      if (keyboardMode === 'element' && (typeof node.data.config.selector !== 'string' || !node.data.config.selector.trim())) {
+        throw new Error('Element keyboard mode requires a CSS selector on node ' + node.id + '.');
+      }
+    }
+
+    const frameAwareActions: ActionType[] = ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'dragDrop', 'typeText', 'selectOption', 'waitForElement', 'pressKey'];
     if (node.data.config.frameSelector !== undefined) {
       const frameSelector = node.data.config.frameSelector;
+      if (node.action === 'pressKey' && node.data.config.keyboardMode !== 'element') {
+        throw new Error('Frame targeting for Press Key requires Element keyboard mode on node ' + node.id + '.');
+      }
       if (!frameAwareActions.includes(node.action) || typeof frameSelector !== 'string' || frameSelector.length > 512) {
         throw new Error('Frame selector chain must be text up to 512 characters and is only supported by element actions on node ' + node.id + '.');
       }

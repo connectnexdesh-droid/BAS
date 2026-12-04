@@ -146,7 +146,8 @@ The current runner supports only a single sequential path and a small action set
 - Type text, clear fields, press keys and send special keys.
 - Native mouse and keyboard input modes where supported.
 - [x] Check checkbox/radio inputs and uncheck checkboxes.
-- [ ] Native mouse and keyboard input modes.
+- [x] Configurable pointer modes: locator auto-waiting or coordinate-based Playwright Mouse API for click, double-click, right-click, hover and drag/drop.
+- [x] Configurable keyboard/text modes: page-focus or element-targeted key presses, Fill, sequential typing and Insert Text.
 - [x] Frame-aware CSS element targeting inside a selected iframe for click, type, select, hover, clear and drag/drop.
 - Tabs and windows.
 - [x] Nested iframe chains using ordered CSS selectors, with validation and an eight-level safety limit.

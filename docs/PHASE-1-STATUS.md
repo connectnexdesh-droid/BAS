@@ -85,7 +85,8 @@
 - [x] Handle JavaScript alert, confirm, prompt and beforeunload dialogs from Click actions
 - [x] Standalone per-tab dialog listeners for alert, confirm, prompt and beforeunload, with configurable responses and safe dismissal of unmatched dialogs
 - [x] Wait for Popup: capture a popup opened by the active tab, register a named tab and switch execution to it
-- [ ] Native mouse/keyboard input modes
+- [x] Configurable pointer modes: locator auto-waiting or coordinate-based Playwright Mouse API for click, double-click, right-click, hover and drag/drop
+- [x] Configurable keyboard/text modes: page-focus or element-targeted key presses, Fill, sequential typing and Insert Text
 - [x] Nested iframe chains using ordered CSS selectors, with validation and an eight-level safety limit
 - [x] Frame-aware visual selector picking inside the selected iframe chain
 
@@ -97,7 +98,7 @@
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2H — Browser Actions:** add native mouse and keyboard input modes.
+**Phase 2H — Browser Actions:** complete manual Windows browser smoke testing, then begin Phase 2I — Conditions, loops and variables.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.
@@ -112,6 +113,9 @@
 10. Configure inline Click dialog handling while a persistent listener exists; confirm the inline response takes precedence for that click and the persistent listener is restored afterwards.
 11. Target an element inside a nested iframe using `iframe[name='outer'] || iframe[name='inner']`; confirm the element action resolves the inner document and malformed/over-deep chains are rejected during validation.
 12. Start recording, select a nested iframe chain in an action, open the selector picker and click an element inside the inner frame; confirm both the element CSS selector and full outer-to-inner frame chain are saved to the action.
+13. For click, double-click, right-click, hover and drag/drop, test both Locator and Mouse API modes against a visible target; confirm Mouse API mode uses the target centre and Locator mode retains auto-wait/actionability behaviour.
+14. For Type Text, verify Fill, sequential keyboard typing and Insert Text; confirm retries are rejected for non-idempotent typing modes.
+15. For Press Key, test page-focus and CSS-selector target modes, including a selector inside a nested iframe.
 6. Run a simple sequential workflow and confirm its Chromium session closes after completion.
 7. Pause a workflow, step once, and confirm exactly one action completes before it pauses again.
 8. Confirm the application has no Browser Profiles or Proxy Pools navigation or IPC methods.

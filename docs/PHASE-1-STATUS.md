@@ -71,6 +71,8 @@
 - [x] Validate load-state configuration and expose retry only for the idempotent wait action
 - [x] Wait for navigation events initiated by Click, Press Key and Select Option actions; capture response URL/status or same-document navigation
 - [ ] Standalone wait-for-navigation trigger for popup and externally initiated navigation
+- [x] Wait for Element (visible, hidden, attached, detached) with iframe targeting
+- [x] Wait for URL using a Playwright glob pattern
 - [x] Click, Double Click, Right Click and Hover element actions
 - [x] Drag and Drop between source/target CSS selectors
 - [x] Clear Field and Press Key actions

@@ -181,6 +181,24 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             emitLog(emit, 'success', 'Page reached the "' + state + '" load state.', node.id);
             break;
           }
+          case 'waitForElement': {
+            const selector = text(node, 'selector').trim();
+            const state = text(node, 'state', 'visible');
+            if (!selector) throw new Error('Wait for Element requires a CSS selector.');
+            if (state !== 'visible' && state !== 'hidden' && state !== 'attached' && state !== 'detached') {
+              throw new Error('Wait for Element state must be visible, hidden, attached or detached.');
+            }
+            await elementLocator(page, node, selector).waitFor({ state, timeout: timeoutMs });
+            emitLog(emit, 'success', 'Element ' + selector + ' reached state ' + state + '.', node.id);
+            break;
+          }
+          case 'waitForUrl': {
+            const pattern = text(node, 'urlPattern').trim();
+            if (!pattern) throw new Error('Wait for URL requires a URL glob pattern.');
+            await page.waitForURL(pattern, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
+            emitLog(emit, 'success', 'URL matched pattern ' + pattern + ': ' + page.url(), node.id);
+            break;
+          }
           case 'openUrl': {
             const url = text(node, 'url').trim();
             let parsedUrl: URL;

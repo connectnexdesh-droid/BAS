@@ -7,7 +7,7 @@ export const ACTION_TIMEOUT_MAX_MS = 120_000;
 export const ACTION_RETRY_MAX = 3;
 export const WORKFLOW_TIMEOUT_MAX_MS = 86_400_000;
 export const TIMED_ACTIONS: readonly ActionType[] = [
-  'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'pressKey', 'dragDrop', 'typeText', 'selectOption', 'newTab', 'screenshot'
+  'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'waitForElement', 'waitForUrl', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'pressKey', 'dragDrop', 'typeText', 'selectOption', 'newTab', 'screenshot'
 ];
 export const RETRYABLE_ACTIONS: readonly ActionType[] = ['openUrl', 'waitForLoadState', 'typeText', 'selectOption', 'screenshot'];
 
@@ -18,6 +18,8 @@ const defaults: Record<ActionType, { label: string; config: Record<string, strin
   goBack: { label: 'Go Back', config: {} },
   goForward: { label: 'Go Forward', config: {} },
   waitForLoadState: { label: 'Wait for Load State', config: { state: 'load' } },
+  waitForElement: { label: 'Wait for Element', config: { selector: 'body', state: 'visible' } },
+  waitForUrl: { label: 'Wait for URL', config: { urlPattern: 'https://example.com/**' } },
   click: { label: 'Click Element', config: { selector: 'button', waitForNavigation: false, navigationWaitUntil: 'domcontentloaded' } },
   doubleClick: { label: 'Double Click Element', config: { selector: 'button' } },
   rightClick: { label: 'Right Click Element', config: { selector: 'button' } },
@@ -85,7 +87,7 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
 
   const ids = new Set<string>();
   let starts = 0;
-  const actions: ActionType[] = ['start', 'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'pressKey', 'dragDrop', 'scroll', 'typeText', 'selectOption', 'newTab', 'switchTab', 'closeTab', 'wait', 'screenshot', 'log'];
+  const actions: ActionType[] = ['start', 'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'waitForElement', 'waitForUrl', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'pressKey', 'dragDrop', 'scroll', 'typeText', 'selectOption', 'newTab', 'switchTab', 'closeTab', 'wait', 'screenshot', 'log'];
   for (const node of workflow.nodes) {
     if (!node || typeof node.id !== 'string' || !node.id.trim() || ids.has(node.id)) throw new Error('Node IDs must be present and unique.');
     ids.add(node.id);
@@ -122,10 +124,23 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
       }
     }
 
-    const frameAwareActions: ActionType[] = ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'dragDrop', 'typeText', 'selectOption'];
+    const frameAwareActions: ActionType[] = ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'dragDrop', 'typeText', 'selectOption', 'waitForElement'];
     if (node.data.config.frameSelector !== undefined) {
       if (!frameAwareActions.includes(node.action) || typeof node.data.config.frameSelector !== 'string' || node.data.config.frameSelector.length > 512) {
         throw new Error('Frame selector must be text up to 512 characters and is only supported by element actions on node ' + node.id + '.');
+      }
+    }
+
+    if (node.action === 'waitForElement') {
+      const state = node.data.config.state;
+      if (state !== 'visible' && state !== 'hidden' && state !== 'attached' && state !== 'detached') {
+        throw new Error('Wait for Element state must be visible, hidden, attached or detached on node ' + node.id + '.');
+      }
+    }
+    if (node.action === 'waitForUrl') {
+      const pattern = node.data.config.urlPattern;
+      if (typeof pattern !== 'string' || !pattern.trim() || pattern.length > 2048) {
+        throw new Error('Wait for URL requires a non-empty URL glob pattern up to 2048 characters on node ' + node.id + '.');
       }
     }
 

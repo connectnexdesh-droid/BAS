@@ -3,7 +3,7 @@ import { ReactFlow,
   addEdge, Background, BackgroundVariant, Controls, MiniMap, MarkerType,
   useEdgesState, useNodesState, type Connection, type Edge, type Node
 } from '@xyflow/react';
-import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, MousePointer2, MousePointerClick, Hand, Eraser, Keyboard, Move, ArrowDownUp, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, ArrowLeft, ArrowRight, RefreshCw, PanelTopClose, ChevronUp, ChevronDown, ChevronRight, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2, Bookmark, Search } from 'lucide-react';
+import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, Eye, MousePointer2, MousePointerClick, Hand, Eraser, Keyboard, Move, ArrowDownUp, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, ArrowLeft, ArrowRight, RefreshCw, PanelTopClose, ChevronUp, ChevronDown, ChevronRight, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2, Bookmark, Search } from 'lucide-react';
 import {
   ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, ACTION_TIMEOUT_MAX_MS, ACTION_TIMEOUT_MIN_MS,
   RETRYABLE_ACTIONS, TIMED_ACTIONS, WORKFLOW_TIMEOUT_MAX_MS,
@@ -57,6 +57,8 @@ const actionButtons: { action: ActionType; label: string; icon: typeof Play }[] 
   { action: 'goBack', label: 'Go Back', icon: ArrowLeft },
   { action: 'goForward', label: 'Go Forward', icon: ArrowRight },
   { action: 'waitForLoadState', label: 'Wait for Load State', icon: Timer },
+  { action: 'waitForElement', label: 'Wait for Element', icon: Eye },
+  { action: 'waitForUrl', label: 'Wait for URL', icon: Globe },
   { action: 'click', label: 'Click Element', icon: MousePointer2 },
   { action: 'doubleClick', label: 'Double Click', icon: MousePointerClick },
   { action: 'rightClick', label: 'Right Click', icon: MousePointer2 },
@@ -676,12 +678,15 @@ export default function App() {
     : selected?.data.action === 'newTab' || selected?.data.action === 'switchTab' || selected?.data.action === 'closeTab' ? 'tabName'
     : selected?.data.action === 'wait' ? 'durationMs'
     : selected?.data.action === 'waitForLoadState' ? 'state'
+    : selected?.data.action === 'waitForElement' ? 'selector'
+    : selected?.data.action === 'waitForUrl' ? 'urlPattern'
     : selected?.data.action === 'log' ? 'message' : null;
   const secondaryField = selected?.data.action === 'typeText' ? 'text'
     : selected?.data.action === 'selectOption' ? 'value'
     : selected?.data.action === 'newTab' ? 'url'
     : selected?.data.action === 'dragDrop' ? 'targetSelector'
-    : selected?.data.action === 'scroll' ? 'distancePx' : null;
+    : selected?.data.action === 'scroll' ? 'distancePx'
+    : selected?.data.action === 'waitForElement' ? 'state' : null;
   const supportsTimeout = selected ? TIMED_ACTIONS.includes(selected.data.action) : false;
   const supportsRetries = selected ? RETRYABLE_ACTIONS.includes(selected.data.action) : false;
 
@@ -950,11 +955,11 @@ export default function App() {
                 </label>}
                 <div className="hint">When enabled, this action waits for a full-page or same-document navigation and records the response status when available. It fails if no navigation occurs before the action timeout.</div>
               </>}
-              {selected && ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'dragDrop', 'typeText', 'selectOption'].includes(selected.data.action) && <label>Frame CSS selector (optional)
+              {selected && ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'dragDrop', 'typeText', 'selectOption', 'waitForElement'].includes(selected.data.action) && <label>Frame CSS selector (optional)
                 <input type="text" maxLength={512} placeholder="iframe[name='content']" value={String(selected.data.config.frameSelector ?? '')} onChange={(event) => updateSelected('frameSelector', event.target.value)} />
                 <span className="field-hint">Leave blank for the main page. Enter an iframe CSS selector to target elements inside that frame.</span>
               </label>}
-              {configField && <label>{configField === 'url' ? 'Website URL' : configField === 'selector' ? 'CSS selector' : configField === 'sourceSelector' ? 'Source CSS selector' : configField === 'key' ? 'Key to press' : configField === 'direction' ? 'Scroll direction' : configField === 'tabName' ? 'Tab name' : configField === 'durationMs' ? 'Duration (ms)' : configField === 'state' ? 'Wait until' : 'Log message'}
+              {configField && <label>{configField === 'url' ? 'Website URL' : configField === 'selector' ? 'CSS selector' : configField === 'sourceSelector' ? 'Source CSS selector' : configField === 'key' ? 'Key to press' : configField === 'direction' ? 'Scroll direction' : configField === 'urlPattern' ? 'URL pattern (glob)' : configField === 'tabName' ? 'Tab name' : configField === 'durationMs' ? 'Duration (ms)' : configField === 'state' ? 'Wait until' : 'Log message'}
                 {configField === 'message' ? <textarea value={String(selected.data.config[configField] ?? '')} onChange={(event) => updateSelected(configField, event.target.value)} />
                   : configField === 'state' ? <select value={String(selected.data.config.state ?? 'load')} onChange={(event) => updateSelected('state', event.target.value)}>
                     <option value="domcontentloaded">DOM content loaded</option>
@@ -974,6 +979,10 @@ export default function App() {
               {secondaryField && <label>{selected?.data.action === 'selectOption' ? 'Option value' : selected?.data.action === 'newTab' ? 'Initial URL (optional)' : selected?.data.action === 'dragDrop' ? 'Drop target CSS selector' : selected?.data.action === 'scroll' ? 'Scroll distance (px)' : 'Text to enter'}
                 {selected?.data.action === 'newTab'
                   ? <input type="url" placeholder="https://example.com" value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} />
+                  : selected?.data.action === 'waitForElement'
+                    ? <select value={String(selected.data.config.state ?? 'visible')} onChange={(event) => updateSelected('state', event.target.value)}>
+                      <option value="visible">Visible</option><option value="hidden">Hidden</option><option value="attached">Attached</option><option value="detached">Detached</option>
+                    </select>
                   : selected?.data.action === 'scroll'
                     ? <input type="number" min={1} max={5000} step={50} value={String(selected.data.config[secondaryField] ?? 600)} onChange={(event) => updateSelected(secondaryField, Number(event.target.value))} />
                     : selected?.data.action === 'dragDrop'
@@ -1034,7 +1043,9 @@ export default function App() {
               {selected.data.action === 'check' && <div className="hint">Checks a checkbox or radio input. The target must be a supported checkbox/radio element.</div>}
               {selected.data.action === 'uncheck' && <div className="hint">Unchecks a checkbox. Radio inputs cannot be unchecked; use another radio option instead.</div>}
               {selected.data.action === 'scroll' && <div className="hint">Scrolls the active page by the selected pixel distance. Positive and negative direction is handled automatically.</div>}
-              {selected && ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'dragDrop', 'typeText', 'selectOption'].includes(selected.data.action) && String(selected.data.config.frameSelector ?? '').trim() !== '' && <div className="hint">Frame targeting uses the first matching iframe. The visual selector picker currently supports the main page only.</div>}
+              {selected && ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'dragDrop', 'typeText', 'selectOption', 'waitForElement'].includes(selected.data.action) && String(selected.data.config.frameSelector ?? '').trim() !== '' && <div className="hint">Frame targeting uses the first matching iframe. The visual selector picker currently supports the main page only.</div>}
+              {selected.data.action === 'waitForElement' && <div className="hint">Waits for an element to become visible, hidden, attached or detached. Supports the optional iframe selector.</div>}
+              {selected.data.action === 'waitForUrl' && <div className="hint">Waits until the main page URL matches a Playwright glob pattern, for example https://example.com/**.</div>}
               {selected.data.action === 'waitForLoadState' && <div className="hint">Waits for the current page to reach the selected document/network load state. Network idle waits until requests settle.</div>}
               {(selected.data.action === 'reload' || selected.data.action === 'goBack' || selected.data.action === 'goForward') && <div className="hint">Uses the active browser tab and respects the action timeout configured below.</div>}
               {(selected.data.action === 'newTab' || selected.data.action === 'switchTab' || selected.data.action === 'closeTab') && <div className="hint">Use a unique tab name. New Tab creates it; Switch Tab and Close Tab target that same name.</div>}

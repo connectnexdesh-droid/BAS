@@ -137,6 +137,8 @@ The current runner supports only a single sequential path and a small action set
 - [x] Open URL, reload, back, forward and wait for DOMContentLoaded, Load or Network Idle.
 - [x] Wait for navigation events initiated by Click, Press Key and Select Option actions; capture response URL/status or same-document navigation.
 - [ ] Add a standalone wait-for-navigation trigger for popup and externally initiated navigation.
+- [x] Wait for an element to become visible, hidden, attached or detached.
+- [x] Wait for a main-page URL glob pattern to match.
 - [x] Click, double-click, right-click and hover.
 - [x] Drag/drop between CSS-selected source and target elements.
 - [x] Clear fields and press keyboard keys.

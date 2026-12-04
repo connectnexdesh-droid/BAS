@@ -1,9 +1,23 @@
 name: BAS CI
+
 on:
-  push:
-    branches: [main, "phase-1/**"]
   pull_request:
     branches: [main]
+    paths:
+      - 'apps/**'
+      - 'packages/**'
+      - 'docs/**'
+      - 'package.json'
+      - '.github/workflows/ci.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: bas-ci
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   desktop:
     runs-on: windows-latest
@@ -12,6 +26,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm install --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run build

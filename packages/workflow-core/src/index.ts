@@ -33,10 +33,10 @@ export function createDefaultWorkflow(): WorkflowDefinition {
 }
 
 export function validateWorkflow(input: unknown): asserts input is WorkflowDefinition {
-  if (!input || typeof input !== 'object') throw new Error('Workflow JSON must be an object.');
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Workflow JSON must be an object.');
   const workflow = input as Partial<WorkflowDefinition>;
   if (workflow.schemaVersion !== 1) throw new Error('Unsupported workflow schema version.');
-  if (!workflow.name?.trim()) throw new Error('Workflow name is required.');
+  if (typeof workflow.name !== 'string' || !workflow.name.trim()) throw new Error('Workflow name is required.');
   if (!Array.isArray(workflow.nodes) || workflow.nodes.length === 0) throw new Error('Workflow needs at least one node.');
   if (!Array.isArray(workflow.edges)) throw new Error('Workflow edges must be an array.');
 
@@ -44,18 +44,41 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
   let starts = 0;
   const actions: ActionType[] = ['start', 'openUrl', 'click', 'typeText', 'wait', 'screenshot', 'log'];
   for (const node of workflow.nodes) {
-    if (!node.id || ids.has(node.id)) throw new Error('Node IDs must be present and unique.');
+    if (!node || typeof node.id !== 'string' || !node.id.trim() || ids.has(node.id)) throw new Error('Node IDs must be present and unique.');
     ids.add(node.id);
     if (!actions.includes(node.action)) throw new Error('Unsupported node action: ' + node.action);
     if (node.action === 'start') starts += 1;
-    if (!node.data || typeof node.data.label !== 'string' || !node.data.config || typeof node.data.config !== 'object') {
+    if (!node.position || !Number.isFinite(node.position.x) || !Number.isFinite(node.position.y)) {
+      throw new Error('Node position must contain finite x and y coordinates: ' + node.id);
+    }
+    if (!node.data || typeof node.data.label !== 'string' || !node.data.config || typeof node.data.config !== 'object' || Array.isArray(node.data.config)) {
       throw new Error('Invalid node data: ' + node.id);
+    }
+    for (const [key, value] of Object.entries(node.data.config)) {
+      if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') {
+        throw new Error('Invalid config value "' + key + '" on node ' + node.id + '.');
+      }
+      if (typeof value === 'number' && !Number.isFinite(value)) {
+        throw new Error('Config value "' + key + '" must be a finite number.');
+      }
     }
   }
   if (starts !== 1) throw new Error('A workflow must have exactly one Start node.');
+
+  const edgeIds = new Set<string>();
+  const edgePairs = new Set<string>();
   for (const edge of workflow.edges) {
-    if (!edge.id || !ids.has(edge.source) || !ids.has(edge.target)) throw new Error('Connection references a missing node.');
+    if (!edge || typeof edge.id !== 'string' || !edge.id.trim() || edgeIds.has(edge.id)) {
+      throw new Error('Connection IDs must be present and unique.');
+    }
+    edgeIds.add(edge.id);
+    if (typeof edge.source !== 'string' || typeof edge.target !== 'string' || !ids.has(edge.source) || !ids.has(edge.target)) {
+      throw new Error('Connection references a missing node.');
+    }
     if (edge.source === edge.target) throw new Error('A node cannot connect to itself.');
+    const pair = edge.source + '->' + edge.target;
+    if (edgePairs.has(pair)) throw new Error('Duplicate connection: ' + pair);
+    edgePairs.add(pair);
   }
 }
 
@@ -69,26 +92,41 @@ export function deserializeWorkflow(json: string): WorkflowDefinition {
 export function getExecutionOrder(workflow: WorkflowDefinition): WorkflowNodeDefinition[] {
   validateWorkflow(workflow);
   const byId = new Map(workflow.nodes.map((node) => [node.id, node]));
-  const indegree = new Map(workflow.nodes.map((node) => [node.id, 0]));
   const outgoing = new Map<string, string[]>();
+  const incoming = new Map<string, number>();
+  for (const node of workflow.nodes) incoming.set(node.id, 0);
+
   for (const edge of workflow.edges) {
-    indegree.set(edge.target, (indegree.get(edge.target) ?? 0) + 1);
     outgoing.set(edge.source, [...(outgoing.get(edge.source) ?? []), edge.target]);
+    incoming.set(edge.target, (incoming.get(edge.target) ?? 0) + 1);
   }
-  const queue = workflow.nodes.filter((node) => indegree.get(node.id) === 0).map((node) => node.id);
-  const ordered: WorkflowNodeDefinition[] = [];
-  while (queue.length) {
-    const id = queue.shift()!;
-    const node = byId.get(id);
-    if (node) ordered.push(node);
-    for (const next of outgoing.get(id) ?? []) {
-      const degree = (indegree.get(next) ?? 0) - 1;
-      indegree.set(next, degree);
-      if (degree === 0) queue.push(next);
+
+  for (const node of workflow.nodes) {
+    if ((outgoing.get(node.id)?.length ?? 0) > 1) {
+      throw new Error('Branching is not supported yet. Connect actions in a single sequence.');
+    }
+    if ((incoming.get(node.id) ?? 0) > 1) {
+      throw new Error('Multiple incoming connections are not supported yet.');
     }
   }
-  if (ordered.length !== workflow.nodes.length) throw new Error('Workflow contains a cycle; loops are not supported in Phase 1.');
-  const startIndex = ordered.findIndex((node) => node.action === 'start');
-  if (startIndex > 0) ordered.unshift(...ordered.splice(startIndex, 1));
+
+  const start = workflow.nodes.find((node) => node.action === 'start');
+  if (!start) throw new Error('Workflow Start node is missing.');
+  if ((incoming.get(start.id) ?? 0) !== 0) throw new Error('The Start node cannot have an incoming connection.');
+
+  const ordered: WorkflowNodeDefinition[] = [];
+  const visited = new Set<string>();
+  let current: WorkflowNodeDefinition | undefined = start;
+  while (current) {
+    if (visited.has(current.id)) throw new Error('Workflow contains a cycle.');
+    visited.add(current.id);
+    ordered.push(current);
+    const nextId = outgoing.get(current.id)?.[0];
+    current = nextId ? byId.get(nextId) : undefined;
+  }
+
+  if (ordered.length !== workflow.nodes.length) {
+    throw new Error('Every action must be connected to Start in one continuous sequence. Disconnected nodes and cycles are not supported yet.');
+  }
   return ordered;
 }

@@ -3,11 +3,11 @@ import { ReactFlow,
   addEdge, Background, BackgroundVariant, Controls, MiniMap, MarkerType,
   useEdgesState, useNodesState, type Connection, type Edge, type Node
 } from '@xyflow/react';
-import { Play, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Play, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, Users, X, Trash2 } from 'lucide-react';
 import {
   createDefaultWorkflow, createWorkflowNode,
   type ActionType, type ExecutionTarget, type RuntimeLog,
-  type WorkflowDefinition, type WorkflowNodeDefinition
+  type WorkflowDefinition, type WorkflowNodeDefinition, type BrowserProfile
 } from '@bas/workflow-core';
 
 interface CanvasData extends Record<string, unknown> {
@@ -57,11 +57,29 @@ export default function App() {
   const [target, setTarget] = useState<ExecutionTarget>('local');
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState('Ready to build');
+  const [profiles, setProfiles] = useState<BrowserProfile[]>([]);
+  const [selectedProfileId, setSelectedProfileId] = useState('default');
+  const [profileManagerOpen, setProfileManagerOpen] = useState(false);
+  const [profileNameDraft, setProfileNameDraft] = useState('');
+  const [profileError, setProfileError] = useState('');
+  const [profileBusy, setProfileBusy] = useState(false);
 
   const selected = nodes.find((node) => node.id === selectedId);
   const nodeTypes = useMemo(() => ({}), []);
 
   useEffect(() => window.bas.automation.onLog((entry) => setLogs((current) => [...current, entry])), []);
+
+  useEffect(() => {
+    let cancelled = false;
+    window.bas.profiles.list().then((items) => {
+      if (cancelled) return;
+      setProfiles(items);
+      if (!items.some((item) => item.id === selectedProfileId)) setSelectedProfileId('default');
+    }).catch((error) => {
+      if (!cancelled) setStatus(error instanceof Error ? error.message : 'Could not load browser profiles.');
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   const currentWorkflow = useCallback(
     () => toWorkflow(name, nodes, edges, base),
@@ -90,6 +108,41 @@ export default function App() {
       if (key === 'label') return { ...node, data: { ...node.data, label: String(value) } };
       return { ...node, data: { ...node.data, config: { ...node.data.config, [key]: value } } };
     }));
+  };
+
+  const createProfile = async () => {
+    if (profileBusy) return;
+    setProfileBusy(true);
+    setProfileError('');
+    try {
+      const created = await window.bas.profiles.create(profileNameDraft);
+      setProfiles((items) => [...items, created]);
+      setSelectedProfileId(created.id);
+      setProfileNameDraft('');
+      setStatus('Created browser profile: ' + created.name);
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : 'Could not create browser profile.');
+    } finally {
+      setProfileBusy(false);
+    }
+  };
+
+  const deleteProfile = async (profileId: string) => {
+    const profile = profiles.find((item) => item.id === profileId);
+    if (!profile || profile.id === 'default' || profileBusy) return;
+    if (!window.confirm('Delete "' + profile.name + '" and its local browser data? This cannot be undone.')) return;
+    setProfileBusy(true);
+    setProfileError('');
+    try {
+      const updated = await window.bas.profiles.delete(profileId);
+      setProfiles(updated);
+      if (selectedProfileId === profileId) setSelectedProfileId('default');
+      setStatus('Deleted browser profile: ' + profile.name);
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : 'Could not delete browser profile.');
+    } finally {
+      setProfileBusy(false);
+    }
   };
 
   const save = async () => {
@@ -122,7 +175,7 @@ export default function App() {
     setRunning(true);
     setStatus('Starting ' + target + ' runtime...');
     try {
-      const result = await window.bas.automation.run(currentWorkflow(), target);
+      const result = await window.bas.automation.run(currentWorkflow(), target, selectedProfileId);
       setStatus(result.status === 'completed'
         ? 'Completed: ' + result.executedNodes + ' node(s)'
         : 'Execution failed: ' + (result.error ?? 'Unknown error'));
@@ -146,6 +199,13 @@ export default function App() {
         <div className="brand"><span className="brand-icon"><Workflow size={19} /></span><b>BAS Studio</b><small> BROWSER AUTOMATION</small></div>
         <div className="workflow-name"><span>Workflows /</span><input value={name} onChange={(event) => setName(event.target.value)} /></div>
         <div className="toolbar-actions">
+          <div className="profile-picker">
+            <span>PROFILE</span>
+            <select value={selectedProfileId} onChange={(event) => setSelectedProfileId(event.target.value)} disabled={profiles.length === 0} aria-label="Browser profile">
+              {profiles.map((profile) => <option value={profile.id} key={profile.id}>{profile.name}</option>)}
+            </select>
+            <button className="secondary profile-manage-button" onClick={() => { setProfileError(''); setProfileManagerOpen(true); }}><Users size={14} /> Profiles</button>
+          </div>
           <select value={target} onChange={(event) => setTarget(event.target.value as ExecutionTarget)}>
             <option value="local">Local runtime</option>
             <option value="cloud">Cloud runtime (Phase 2)</option>
@@ -224,7 +284,38 @@ export default function App() {
         </section>
       </main>
 
-      <footer><span>● Engine ready</span><span>{status}</span><span>BAS STUDIO · PHASE 1</span></footer>
+      {profileManagerOpen && (
+        <div className="profile-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setProfileManagerOpen(false); }}>
+          <section className="profile-modal" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title" onMouseDown={(event) => event.stopPropagation()}>
+            <div className="profile-modal-header">
+              <div><h2 id="profile-modal-title">Browser profiles</h2><p>Separate cookies, sessions and browser storage for each profile.</p></div>
+              <button className="profile-close-button" onClick={() => setProfileManagerOpen(false)} aria-label="Close profile manager"><X size={17} /></button>
+            </div>
+            <form className="profile-create-form" onSubmit={(event) => { event.preventDefault(); void createProfile(); }}>
+              <label htmlFor="new-profile-name">Create a profile</label>
+              <div className="profile-create-row">
+                <input id="new-profile-name" value={profileNameDraft} maxLength={40} placeholder="e.g. Work account" onChange={(event) => setProfileNameDraft(event.target.value)} />
+                <button className="run" type="submit" disabled={profileBusy || !profileNameDraft.trim()}>Create</button>
+              </div>
+            </form>
+            {profileError && <div className="profile-error">{profileError}</div>}
+            <div className="profile-list-heading">SAVED PROFILES <span>{profiles.length}</span></div>
+            <div className="profile-list">
+              {profiles.map((profile) => (
+                <div className={'profile-row' + (selectedProfileId === profile.id ? ' active' : '')} key={profile.id}>
+                  <div className="profile-row-copy"><strong>{profile.name}</strong><small>{profile.id === 'default' ? 'Default profile · cannot be deleted' : 'Created ' + new Date(profile.createdAt).toLocaleDateString()}</small></div>
+                  {selectedProfileId === profile.id
+                    ? <span className="profile-active-label">ACTIVE</span>
+                    : <button className="profile-use-button" onClick={() => setSelectedProfileId(profile.id)}>Use</button>}
+                  {profile.id !== 'default' && <button className="profile-delete-button" disabled={profileBusy} onClick={() => void deleteProfile(profile.id)} aria-label={'Delete ' + profile.name}><Trash2 size={14} /></button>}
+                </div>
+              ))}
+            </div>
+            <div className="profile-modal-footer">Profile folders are stored locally in BAS Studio application data. A profile can run one workflow at a time.</div>
+          </section>
+        </div>
+      )}
+      <footer><span>● Engine ready</span><span>{status}</span><span>BAS STUDIO · PHASE 2A</span></footer>
     </div>
   );
 }

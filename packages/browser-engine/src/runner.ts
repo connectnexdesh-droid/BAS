@@ -7,9 +7,9 @@ import type { LogEmitter, RuntimeAdapter } from './types';
 export class WorkflowRunner {
   private readonly adapters: Record<ExecutionTarget, RuntimeAdapter>;
 
-  constructor(screenshotDirectory: string) {
+  constructor(screenshotDirectory: string, profileDirectory: string) {
     this.adapters = {
-      local: new LocalPlaywrightRuntime(screenshotDirectory),
+      local: new LocalPlaywrightRuntime(screenshotDirectory, profileDirectory),
       cloud: new CloudRuntimeAdapter()
     };
   }

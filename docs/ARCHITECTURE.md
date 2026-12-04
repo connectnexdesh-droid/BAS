@@ -2,11 +2,11 @@
 
 ## Layers
 1. Studio UI: Electron + React desktop workflow editor.
-2. Workflow core: versioned workflow schema, validation, serialization, and execution ordering.
-3. Browser engine: runtime adapters. Local Playwright execution is implemented in Phase 1; cloud execution is reserved for a later worker service.
+2. Workflow core: versioned workflow schema, validation, serialization, and deterministic execution ordering.
+3. Browser engine: runtime adapters. Local Playwright execution is implemented; cloud execution is reserved for a later worker service.
 
 ## Desktop security boundary
-- Main process owns windows, filesystem dialogs, workflow persistence, and execution orchestration.
+- Main process owns windows, profile registry, profile directories, filesystem dialogs, workflow persistence, and execution orchestration.
 - Preload exposes a narrow typed API through contextBridge.
 - Renderer has no direct Node.js or filesystem access.
 - Playwright launches a separate Chromium process.
@@ -14,12 +14,26 @@
 ## Runtime-neutral workflow format
 A workflow stores metadata, action nodes, positions, configuration, and directed edges. It does not store Electron or Playwright objects, so the same JSON can later be executed by a cloud worker.
 
+## Browser profile model (Phase 2A)
+- Profile metadata is stored in the Electron application user-data directory.
+- Each profile ID maps to a BAS-managed Chromium user-data directory.
+- The renderer can list, create, select and delete profiles through validated IPC methods; it never receives profile filesystem paths.
+- The main process validates profile IDs against the registry and constructs paths itself, preventing renderer-supplied path traversal.
+- Each profile is locked while a local workflow is running. A second run against the same profile is rejected; different profiles can run independently.
+- Chromium is launched with the persistent-context API, so cookies, local storage and other browser session data survive workflow completion and app restarts.
+- The Default profile cannot be deleted. Deleting a named profile removes its browser data.
+- Profiles are not an encrypted credential vault. OS-level access controls and a dedicated credential vault are future hardening work.
+
+## Workflow execution semantics
+The current engine supports a single sequential path from Start. It rejects branching, merges, disconnected nodes and cycles. This is deliberate: topological sorting alone can produce misleading execution order for a branched graph when conditions and branch semantics do not yet exist.
+
 ## Hybrid execution
-The runner accepts local or cloud. Local is implemented. Cloud deliberately returns a clear not-configured error until Phase 2 implements authenticated job dispatch, worker provisioning, tenant isolation, and result transport.
+The runner accepts local or cloud. Local is implemented. Cloud deliberately returns a clear not-configured error until a later phase implements authenticated job dispatch, worker provisioning, tenant isolation, and result transport.
 
 ## Roadmap
 - Phase 1: desktop shell, visual canvas, workflow JSON, local Playwright actions, execution logs.
-- Phase 2: recorder, selector picker, persistent profiles, multi-tab, proxy/session management, retries and cancellation.
+- Phase 2A: persistent profiles, profile management, safe sequential workflow validation.
+- Phase 2B: recorder, selector picker, multi-tab, proxy/session management, retries and cancellation.
 - Phase 3: conditions, loops, variables, data tables, reusable subflows, permissioned JavaScript sandbox.
 - Phase 4: API, PostgreSQL, authentication, Redis/BullMQ, cloud workers, concurrency and usage metering.
 - Phase 5: credential vault, signed installer, auto-update, billing, licensing, observability, audit events and security review.

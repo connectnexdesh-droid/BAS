@@ -2,6 +2,13 @@ export type ActionType = 'start' | 'openUrl' | 'click' | 'typeText' | 'wait' | '
 export type ExecutionTarget = 'local' | 'cloud';
 export type LogLevel = 'info' | 'success' | 'warning' | 'error';
 
+export interface BrowserProfile {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt?: string;
+}
+
 export interface WorkflowNodeDefinition {
   id: string;
   action: ActionType;

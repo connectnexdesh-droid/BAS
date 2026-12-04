@@ -34,6 +34,66 @@ export interface ProxyTestResult {
   success: boolean;
   message: string;
   statusCode?: number;
+  latencyMs?: number;
+}
+
+export type ProxyRotationStrategy = 'sticky' | 'round-robin' | 'failover';
+export type ProxyHealthStatus = 'unknown' | 'healthy' | 'failed';
+
+export interface ProxyPoolProxyInput {
+  id?: string;
+  name: string;
+  enabled: boolean;
+  protocol: ProxyProtocol;
+  host: string;
+  port: number;
+  bypass?: string;
+  username?: string;
+  password?: string;
+  clearCredentials?: boolean;
+}
+
+export interface ProxyPoolInput {
+  id?: string;
+  name: string;
+  proxies: ProxyPoolProxyInput[];
+}
+
+export interface ProxyPoolProxySummary {
+  id: string;
+  name: string;
+  enabled: boolean;
+  protocol: ProxyProtocol;
+  host: string;
+  port: number;
+  bypass: string;
+  hasCredentials: boolean;
+  healthStatus: ProxyHealthStatus;
+  lastCheckedAt?: string;
+  latencyMs?: number;
+  lastError?: string;
+}
+
+export interface ProxyPoolSummary {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  proxies: ProxyPoolProxySummary[];
+}
+
+export interface ProxyPoolAssignmentInput {
+  poolId: string;
+  strategy: ProxyRotationStrategy;
+}
+
+export interface ProxyPoolAssignmentSummary {
+  profileId: string;
+  poolId: string;
+  poolName: string;
+  strategy: ProxyRotationStrategy;
+  activeProxyId?: string;
+  activeProxyName?: string;
 }
 
 export interface RecordedAction {

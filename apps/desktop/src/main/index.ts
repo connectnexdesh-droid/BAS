@@ -7,12 +7,14 @@ import { fileURLToPath } from 'node:url';
 import { deserializeWorkflow, validateWorkflow } from '@bas/workflow-core';
 import type { BrowserProfile, ExecutionTarget, RecordedAction, RecorderTab, WorkflowDefinition } from '@bas/workflow-core';
 import { WorkflowRunner, type ProxyLaunchOptions } from '@bas/browser-engine';
-import type { ProxyProfileSettings, ProxyProtocol, ProxySettingsInput, ProxyTestResult } from '@bas/workflow-core';
+import type { ProxyProfileSettings, ProxyProtocol, ProxySettingsInput, ProxyTestResult, ProxyPoolInput, ProxyPoolSummary, ProxyPoolProxySummary, ProxyPoolAssignmentInput, ProxyPoolAssignmentSummary, ProxyRotationStrategy, ProxyHealthStatus } from '@bas/workflow-core';
 import { readProxyStore, writeProxyStore, removeProfileProxySettings, type StoredProxySettings } from './proxy-store';
+import { readProxyPoolStore, writeProxyPoolStore, removeProxyPoolProfileAssignment, type StoredPoolProxy, type StoredProxyPool, type StoredProxyPoolAssignment } from './proxy-pool-store';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 let mainWindow: BrowserWindow | null = null;
 const activeProfileRuns = new Set<string>();
+const activePoolHealthChecks = new Set<string>();
 let profileMutationQueue: Promise<void> = Promise.resolve();
 
 interface RecorderSession {
@@ -211,6 +213,14 @@ async function getStoredProxySettings(profileId: string): Promise<StoredProxySet
   return store[profileId];
 }
 async function getProfileProxyLaunchOptions(profileId: string): Promise<ProxyLaunchOptions | undefined> {
+  const poolProxy = await selectProxyPoolForLaunch(profileId);
+  if (poolProxy) {
+    return {
+      server: proxyServer(poolProxy),
+      ...(poolProxy.bypass ? { bypass: poolProxy.bypass } : {}),
+      ...(poolProxy.username && poolProxy.password ? { username: poolProxy.username, password: poolProxy.password } : {})
+    };
+  }
   const settings = await getStoredProxySettings(profileId);
   if (!settings?.enabled) return undefined;
   return {
@@ -248,6 +258,33 @@ async function saveProxyProfileSettings(profileIdInput: unknown, input: unknown)
     return proxySummary(saved);
   });
 }
+async function testProxyEndpoint(settings: Pick<StoredProxySettings, 'protocol' | 'host' | 'port' | 'username' | 'password'>): Promise<ProxyTestResult> {
+  const proxy: ProxyLaunchOptions = {
+    server: proxyServer(settings),
+    ...(settings.username && settings.password ? { username: settings.username, password: settings.password } : {})
+  };
+  let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+  const startedAt = Date.now();
+  try {
+    browser = await chromium.launch({ headless: true, proxy });
+    const page = await browser.newPage();
+    const response = await page.goto('https://example.com', { waitUntil: 'domcontentloaded', timeout: 12000 });
+    if (!response) return { success: false, message: 'The proxy did not return a response from the test website.' };
+    const statusCode = response.status();
+    const latencyMs = Math.max(0, Date.now() - startedAt);
+    if (statusCode === 407) {
+      return { success: false, statusCode, latencyMs, message: 'Proxy authentication failed (HTTP 407). Check the username and password.' };
+    }
+    if (statusCode >= 400) {
+      return { success: false, statusCode, latencyMs, message: 'The proxy returned HTTP ' + statusCode + ' for the test website.' };
+    }
+    return { success: true, statusCode, latencyMs, message: 'Proxy connection succeeded (HTTP ' + statusCode + ').' };
+  } catch {
+    return { success: false, latencyMs: Math.max(0, Date.now() - startedAt), message: 'Proxy connection failed. Check the host, port, protocol, credentials and network access.' };
+  } finally {
+    if (browser) await browser.close().catch(() => undefined);
+  }
+}
 async function testProxyProfileSettings(profileIdInput: unknown, input: unknown): Promise<ProxyTestResult> {
   const profileId = await requireProxyProfile(profileIdInput);
   const incoming = validateProxyInput({ ...(input as Record<string, unknown>), enabled: true });
@@ -265,31 +302,306 @@ async function testProxyProfileSettings(profileIdInput: unknown, input: unknown)
     username,
     password
   };
-  const proxy: ProxyLaunchOptions = {
-    server: proxyServer(settings),
-    // The connection test intentionally bypasses the profile bypass list so it always tests the proxy endpoint.
-    ...(settings.username && settings.password ? { username: settings.username, password: settings.password } : {})
+  return testProxyEndpoint(settings);
+}
+
+
+function isProxyRotationStrategy(value: unknown): value is ProxyRotationStrategy {
+  return value === 'sticky' || value === 'round-robin' || value === 'failover';
+}
+function summarizePoolProxy(proxy: StoredPoolProxy): ProxyPoolProxySummary {
+  return {
+    id: proxy.id,
+    name: proxy.name,
+    enabled: proxy.enabled,
+    protocol: proxy.protocol,
+    host: proxy.host,
+    port: proxy.port,
+    bypass: proxy.bypass,
+    hasCredentials: Boolean(proxy.username && proxy.password),
+    healthStatus: proxy.healthStatus,
+    ...(proxy.lastCheckedAt ? { lastCheckedAt: proxy.lastCheckedAt } : {}),
+    ...(typeof proxy.latencyMs === 'number' ? { latencyMs: proxy.latencyMs } : {}),
+    ...(proxy.lastError ? { lastError: proxy.lastError } : {})
   };
-  let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+}
+function summarizeProxyPool(pool: StoredProxyPool): ProxyPoolSummary {
+  return {
+    id: pool.id,
+    name: pool.name,
+    createdAt: pool.createdAt,
+    updatedAt: pool.updatedAt,
+    proxies: pool.proxies.map(summarizePoolProxy)
+  };
+}
+function summarizePoolAssignment(profileId: string, assignment: StoredProxyPoolAssignment | undefined, pool: StoredProxyPool | undefined): ProxyPoolAssignmentSummary | null {
+  if (!assignment || !pool) return null;
+  const activeProxy = pool.proxies.find((proxy) => proxy.id === assignment.currentProxyId)
+    ?? pool.proxies.find((proxy) => proxy.enabled);
+  return {
+    profileId,
+    poolId: pool.id,
+    poolName: pool.name,
+    strategy: assignment.strategy,
+    ...(activeProxy ? { activeProxyId: activeProxy.id, activeProxyName: activeProxy.name } : {})
+  };
+}
+function validateProxyPoolInput(input: unknown): ProxyPoolInput {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Proxy pool settings must be an object.');
+  const value = input as Record<string, unknown>;
+  const name = typeof value.name === 'string' ? value.name.trim() : '';
+  if (!name || name.length > 40) throw new Error('Pool names must contain 1 to 40 characters.');
+  if (value.id !== undefined && (typeof value.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.id))) {
+    throw new Error('Invalid proxy pool ID.');
+  }
+  if (!Array.isArray(value.proxies) || value.proxies.length > 25) throw new Error('A proxy pool can contain up to 25 proxies.');
+  const ids = new Set<string>();
+  const names = new Set<string>();
+  const proxies = value.proxies.map((raw, index) => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid proxy entry at row ' + (index + 1) + '.');
+    const item = raw as Record<string, unknown>;
+    const proxyName = typeof item.name === 'string' ? item.name.trim() : '';
+    if (!proxyName || proxyName.length > 40) throw new Error('Proxy names must contain 1 to 40 characters.');
+    if (item.enabled !== undefined && typeof item.enabled !== 'boolean') throw new Error('Proxy enabled must be a boolean.');
+    if (item.id !== undefined && (typeof item.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item.id))) {
+      throw new Error('Invalid proxy ID at row ' + (index + 1) + '.');
+    }
+    const validated = validateProxyInput({
+      enabled: true,
+      protocol: item.protocol,
+      host: item.host,
+      port: item.port,
+      bypass: item.bypass,
+      username: item.username,
+      password: item.password,
+      clearCredentials: item.clearCredentials
+    });
+    if (item.id && ids.has(item.id)) throw new Error('A proxy ID appears more than once in this pool.');
+    if (names.has(proxyName.toLowerCase())) throw new Error('Proxy names must be unique within a pool.');
+    if (item.id) ids.add(item.id);
+    names.add(proxyName.toLowerCase());
+    return {
+      ...(typeof item.id === 'string' ? { id: item.id } : {}),
+      name: proxyName,
+      enabled: item.enabled !== false,
+      protocol: validated.protocol,
+      host: validated.host,
+      port: validated.port,
+      bypass: validated.bypass ?? '',
+      username: validated.username ?? '',
+      password: validated.password ?? '',
+      clearCredentials: validated.clearCredentials === true
+    };
+  });
+  return { ...(typeof value.id === 'string' ? { id: value.id } : {}), name, proxies };
+}
+async function listProxyPools(): Promise<ProxyPoolSummary[]> {
+  const store = await readProxyPoolStore(getProxyStorePath());
+  return store.pools.map(summarizeProxyPool);
+}
+async function saveProxyPool(input: unknown): Promise<ProxyPoolSummary> {
+  return withProfileMutation(async () => {
+    const incoming = validateProxyPoolInput(input);
+    const store = await readProxyPoolStore(getProxyStorePath());
+    const existing = incoming.id ? store.pools.find((pool) => pool.id === incoming.id) : undefined;
+    if (incoming.id && !existing) throw new Error('Proxy pool not found. Refresh and try again.');
+    if (store.pools.some((pool) => pool.name.toLowerCase() === incoming.name.toLowerCase() && pool.id !== incoming.id)) {
+      throw new Error('A proxy pool with this name already exists.');
+    }
+    if (existing && Object.entries(store.assignments).some(([profileId, assignment]) =>
+      assignment.poolId === existing.id && activeProfileRuns.has(profileId))) {
+      throw new Error('Stop all browser sessions using this pool before editing it.');
+    }
+    const now = new Date().toISOString();
+    const proxies: StoredPoolProxy[] = incoming.proxies.map((item) => {
+      const previous = item.id ? existing?.proxies.find((proxy) => proxy.id === item.id) : undefined;
+      if (item.id && !previous) throw new Error('A proxy being edited no longer exists. Refresh the pool and try again.');
+      const sameEndpoint = previous && previous.protocol === item.protocol && previous.host === item.host && previous.port === item.port;
+      const username = item.clearCredentials ? '' : item.username || item.password
+        ? item.username ?? '' : previous?.username ?? '';
+      const password = item.clearCredentials ? '' : item.username || item.password
+        ? item.password ?? '' : previous?.password ?? '';
+      return {
+        id: item.id ?? randomUUID(),
+        name: item.name,
+        enabled: item.enabled,
+        protocol: item.protocol,
+        host: item.host,
+        port: item.port,
+        bypass: item.bypass ?? '',
+        username,
+        password,
+        healthStatus: sameEndpoint ? previous.healthStatus : 'unknown',
+        ...(sameEndpoint && previous.lastCheckedAt ? { lastCheckedAt: previous.lastCheckedAt } : {}),
+        ...(sameEndpoint && typeof previous.latencyMs === 'number' ? { latencyMs: previous.latencyMs } : {}),
+        ...(sameEndpoint && previous.lastError ? { lastError: previous.lastError } : {})
+      };
+    });
+    const pool: StoredProxyPool = {
+      id: existing?.id ?? randomUUID(),
+      name: incoming.name,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+      proxies
+    };
+    store.pools = existing
+      ? store.pools.map((item) => item.id === existing.id ? pool : item)
+      : [...store.pools, pool];
+    for (const [profileId, assignment] of Object.entries(store.assignments)) {
+      if (assignment.poolId === pool.id && assignment.currentProxyId && !proxies.some((proxy) => proxy.id === assignment.currentProxyId)) {
+        delete assignment.currentProxyId;
+        assignment.nextIndex = 0;
+      }
+    }
+    await writeProxyPoolStore(getProxyStorePath(), store);
+    return summarizeProxyPool(pool);
+  });
+}
+async function deleteProxyPool(poolIdInput: unknown): Promise<void> {
+  if (typeof poolIdInput !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(poolIdInput)) {
+    throw new Error('Invalid proxy pool ID.');
+  }
+  return withProfileMutation(async () => {
+    const store = await readProxyPoolStore(getProxyStorePath());
+    const pool = store.pools.find((item) => item.id === poolIdInput);
+    if (!pool) throw new Error('Proxy pool not found.');
+    if (Object.entries(store.assignments).some(([profileId, assignment]) =>
+      assignment.poolId === poolIdInput && activeProfileRuns.has(profileId))) {
+      throw new Error('Stop all browser sessions using this pool before deleting it.');
+    }
+    store.pools = store.pools.filter((item) => item.id !== poolIdInput);
+    for (const [profileId, assignment] of Object.entries(store.assignments)) {
+      if (assignment.poolId === poolIdInput) delete store.assignments[profileId];
+    }
+    await writeProxyPoolStore(getProxyStorePath(), store);
+  });
+}
+async function getProxyPoolAssignment(profileIdInput: unknown): Promise<ProxyPoolAssignmentSummary | null> {
+  const profileId = await requireProxyProfile(profileIdInput);
+  const store = await readProxyPoolStore(getProxyStorePath());
+  const assignment = store.assignments[profileId];
+  const pool = assignment ? store.pools.find((item) => item.id === assignment.poolId) : undefined;
+  return summarizePoolAssignment(profileId, assignment, pool);
+}
+async function assignProxyPool(profileIdInput: unknown, input: unknown): Promise<ProxyPoolAssignmentSummary | null> {
+  return withProfileMutation(async () => {
+    const profileId = await requireProxyProfile(profileIdInput);
+    if (activeProfileRuns.has(profileId)) throw new Error('Stop this profile before changing its proxy-pool assignment.');
+    const store = await readProxyPoolStore(getProxyStorePath());
+    if (input === null) {
+      delete store.assignments[profileId];
+      await writeProxyPoolStore(getProxyStorePath(), store);
+      return null;
+    }
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Choose a valid proxy pool and rotation strategy.');
+    const value = input as Record<string, unknown>;
+    if (typeof value.poolId !== 'string' || !store.pools.some((pool) => pool.id === value.poolId)) {
+      throw new Error('The selected proxy pool was not found.');
+    }
+    if (!isProxyRotationStrategy(value.strategy)) throw new Error('Choose Sticky, Round-robin or Failover.');
+    store.assignments[profileId] = { poolId: value.poolId, strategy: value.strategy, nextIndex: 0 };
+    await writeProxyPoolStore(getProxyStorePath(), store);
+    const pool = store.pools.find((item) => item.id === value.poolId);
+    return summarizePoolAssignment(profileId, store.assignments[profileId], pool);
+  });
+}
+async function rotateAssignedProxy(profileIdInput: unknown): Promise<ProxyPoolAssignmentSummary> {
+  return withProfileMutation(async () => {
+    const profileId = await requireProxyProfile(profileIdInput);
+    if (activeProfileRuns.has(profileId)) throw new Error('Stop this profile before rotating its proxy. Rotation applies to the next browser launch.');
+    const store = await readProxyPoolStore(getProxyStorePath());
+    const assignment = store.assignments[profileId];
+    if (!assignment) throw new Error('This profile does not have a proxy pool assigned.');
+    const pool = store.pools.find((item) => item.id === assignment.poolId);
+    if (!pool) throw new Error('The assigned proxy pool no longer exists.');
+    const enabled = pool.proxies.filter((proxy) => proxy.enabled);
+    if (enabled.length < 2) throw new Error('At least two enabled proxies are required to rotate.');
+    const currentIndex = enabled.findIndex((proxy) => proxy.id === assignment.currentProxyId);
+    const next = enabled[(currentIndex + 1 + enabled.length) % enabled.length];
+    assignment.currentProxyId = next.id;
+    assignment.nextIndex = (enabled.findIndex((proxy) => proxy.id === next.id) + 1) % enabled.length;
+    await writeProxyPoolStore(getProxyStorePath(), store);
+    return summarizePoolAssignment(profileId, assignment, pool)!;
+  });
+}
+async function selectProxyPoolForLaunch(profileId: string): Promise<StoredPoolProxy | undefined> {
+  return withProfileMutation(async () => {
+    const store = await readProxyPoolStore(getProxyStorePath());
+    const assignment = store.assignments[profileId];
+    if (!assignment) return undefined;
+    const pool = store.pools.find((item) => item.id === assignment.poolId);
+    if (!pool) throw new Error('The proxy pool assigned to this profile no longer exists.');
+    const enabled = pool.proxies.filter((proxy) => proxy.enabled);
+    if (!enabled.length) throw new Error('The assigned proxy pool has no enabled proxies. Add or enable a proxy before launching this profile.');
+    let selected: StoredPoolProxy | undefined;
+    if (assignment.strategy === 'round-robin') {
+      const index = assignment.nextIndex % enabled.length;
+      selected = enabled[index];
+      assignment.nextIndex = (index + 1) % enabled.length;
+    } else if (assignment.strategy === 'failover') {
+      const current = enabled.find((proxy) => proxy.id === assignment.currentProxyId);
+      if (current && current.healthStatus !== 'failed') selected = current;
+      if (!selected) {
+        const candidates = enabled.filter((proxy) => proxy.healthStatus === 'healthy');
+        selected = candidates[0] ?? enabled.find((proxy) => proxy.healthStatus === 'unknown');
+        if (!selected) throw new Error('All enabled proxies in this pool failed their latest health check. Run a health check or replace a proxy.');
+      }
+    } else {
+      selected = enabled.find((proxy) => proxy.id === assignment.currentProxyId);
+      if (selected?.healthStatus === 'failed') throw new Error('The sticky proxy failed its latest health check. Rotate manually or change the strategy to Failover.');
+      selected ??= enabled.find((proxy) => proxy.healthStatus !== 'failed');
+      if (!selected) throw new Error('All enabled proxies in this pool failed their latest health check.');
+    }
+    assignment.currentProxyId = selected.id;
+    await writeProxyPoolStore(getProxyStorePath(), store);
+    return selected;
+  });
+}
+async function checkProxyPoolHealth(poolIdInput: unknown): Promise<ProxyPoolSummary> {
+  if (typeof poolIdInput !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(poolIdInput)) {
+    throw new Error('Invalid proxy pool ID.');
+  }
+  if (activePoolHealthChecks.has(poolIdInput)) throw new Error('A health check is already running for this pool.');
+  activePoolHealthChecks.add(poolIdInput);
   try {
-    browser = await chromium.launch({ headless: true, proxy });
-    const page = await browser.newPage();
-    const response = await page.goto('https://example.com', { waitUntil: 'domcontentloaded', timeout: 20000 });
-    if (!response) return { success: false, message: 'The proxy did not return a response from the test website.' };
-    const statusCode = response.status();
-    if (statusCode === 407) {
-      return { success: false, statusCode, message: 'Proxy authentication failed (HTTP 407). Check the username and password.' };
+    const snapshot = await readProxyPoolStore(getProxyStorePath());
+    const pool = snapshot.pools.find((item) => item.id === poolIdInput);
+    if (!pool) throw new Error('Proxy pool not found.');
+    const enabled = pool.proxies.filter((proxy) => proxy.enabled);
+    const results = new Map<string, ProxyTestResult>();
+    for (let index = 0; index < enabled.length; index += 3) {
+      const batch = enabled.slice(index, index + 3);
+      const batchResults = await Promise.all(batch.map(async (proxy) => ({
+        id: proxy.id,
+        endpoint: proxy.protocol + '|' + proxy.host + '|' + proxy.port,
+        result: await testProxyEndpoint(proxy)
+      })));
+      for (const item of batchResults) results.set(item.id, item.result);
     }
-    if (statusCode >= 400) {
-      return { success: false, statusCode, message: 'The proxy returned HTTP ' + statusCode + ' for the test website.' };
-    }
-    return { success: true, statusCode, message: 'Proxy connection succeeded (HTTP ' + statusCode + ').' };
-  } catch {
-    return { success: false, message: 'Proxy connection failed. Check the host, port, protocol, credentials and network access.' };
+    return await withProfileMutation(async () => {
+      const latest = await readProxyPoolStore(getProxyStorePath());
+      const currentPool = latest.pools.find((item) => item.id === poolIdInput);
+      if (!currentPool) throw new Error('Proxy pool was deleted while its health check was running.');
+      const now = new Date().toISOString();
+      for (const proxy of currentPool.proxies) {
+        const result = results.get(proxy.id);
+        const original = pool.proxies.find((item) => item.id === proxy.id);
+        if (!result || !original || original.protocol !== proxy.protocol || original.host !== proxy.host || original.port !== proxy.port) continue;
+        proxy.healthStatus = result.success ? 'healthy' : 'failed';
+        proxy.lastCheckedAt = now;
+        proxy.latencyMs = result.latencyMs ?? 0;
+        proxy.lastError = result.success ? '' : result.message;
+        if (!proxy.lastError) delete proxy.lastError;
+      }
+      currentPool.updatedAt = now;
+      await writeProxyPoolStore(getProxyStorePath(), latest);
+      return summarizeProxyPool(currentPool);
+    });
   } finally {
-    if (browser) await browser.close().catch(() => undefined);
+    activePoolHealthChecks.delete(poolIdInput);
   }
 }
+
 function isValidProfileId(value: string): boolean {
   return value === 'default' || /^profile-[0-9a-f-]{36}$/.test(value);
 }
@@ -389,6 +701,7 @@ async function deleteBrowserProfile(input: unknown): Promise<BrowserProfile[]> {
     await writeProfileRegistry(updated);
     await fs.rm(getProfileDirectory(profileId), { recursive: true, force: true });
     await removeProfileProxySettings(getProxyStorePath(), profileId).catch(() => undefined);
+    await removeProxyPoolProfileAssignment(getProxyStorePath(), profileId).catch(() => undefined);
     return updated;
   });
 }
@@ -587,6 +900,13 @@ function registerIpc(): void {
   ipcMain.handle('profiles:proxy:get', async (_event, profileId: unknown) => getProxyProfileSettings(profileId));
   ipcMain.handle('profiles:proxy:save', async (_event, profileId: unknown, settings: unknown) => saveProxyProfileSettings(profileId, settings));
   ipcMain.handle('profiles:proxy:test', async (_event, profileId: unknown, settings: unknown) => testProxyProfileSettings(profileId, settings));
+  ipcMain.handle('proxy-pools:list', async () => listProxyPools());
+  ipcMain.handle('proxy-pools:save', async (_event, input: unknown) => saveProxyPool(input));
+  ipcMain.handle('proxy-pools:delete', async (_event, poolId: unknown) => deleteProxyPool(poolId));
+  ipcMain.handle('proxy-pools:assignment:get', async (_event, profileId: unknown) => getProxyPoolAssignment(profileId));
+  ipcMain.handle('proxy-pools:assignment:set', async (_event, profileId: unknown, input: unknown) => assignProxyPool(profileId, input));
+  ipcMain.handle('proxy-pools:rotate', async (_event, profileId: unknown) => rotateAssignedProxy(profileId));
+  ipcMain.handle('proxy-pools:health-check', async (_event, poolId: unknown) => checkProxyPoolHealth(poolId));
 
   ipcMain.handle('recorder:start', async (event, profileId: unknown) => {
     if (activeRecorder) throw new Error('Stop the current browser recording before starting another.');

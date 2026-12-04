@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import type { BrowserProfile, ExecutionResult, ExecutionTarget, ProxyProfileSettings, ProxySettingsInput, ProxyTestResult, RecordedAction, RecorderTab, RuntimeLog, WorkflowDefinition } from '@bas/workflow-core';
+import type { BrowserProfile, ExecutionResult, ExecutionTarget, ProxyProfileSettings, ProxySettingsInput, ProxyTestResult, ProxyPoolInput, ProxyPoolSummary, ProxyPoolAssignmentInput, ProxyPoolAssignmentSummary, RecordedAction, RecorderTab, RuntimeLog, WorkflowDefinition } from '@bas/workflow-core';
 
 declare global {
   interface Window {
@@ -15,6 +15,15 @@ declare global {
         getProxy(profileId: string): Promise<ProxyProfileSettings>;
         saveProxy(profileId: string, settings: ProxySettingsInput): Promise<ProxyProfileSettings>;
         testProxy(profileId: string, settings: ProxySettingsInput): Promise<ProxyTestResult>;
+      };
+      proxyPools: {
+        list(): Promise<ProxyPoolSummary[]>;
+        save(input: ProxyPoolInput): Promise<ProxyPoolSummary>;
+        delete(poolId: string): Promise<void>;
+        getAssignment(profileId: string): Promise<ProxyPoolAssignmentSummary | null>;
+        assign(profileId: string, input: ProxyPoolAssignmentInput | null): Promise<ProxyPoolAssignmentSummary | null>;
+        rotate(profileId: string): Promise<ProxyPoolAssignmentSummary>;
+        checkHealth(poolId: string): Promise<ProxyPoolSummary>;
       };
       recorder: {
         start(profileId: string): Promise<{ profileId: string }>;

@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import type { BrowserProfile, ExecutionResult, ExecutionTarget, ProxyProfileSettings, ProxySettingsInput, ProxyTestResult, RecordedAction, RecorderTab, RuntimeLog, WorkflowDefinition } from '@bas/workflow-core';
+import type { BrowserProfile, ExecutionResult, ExecutionTarget, ProxyProfileSettings, ProxySettingsInput, ProxyTestResult, ProxyPoolInput, ProxyPoolSummary, ProxyPoolAssignmentInput, ProxyPoolAssignmentSummary, RecordedAction, RecorderTab, RuntimeLog, WorkflowDefinition } from '@bas/workflow-core';
 
 const api = {
   workflows: {
@@ -13,6 +13,15 @@ const api = {
     getProxy: (profileId: string): Promise<ProxyProfileSettings> => ipcRenderer.invoke('profiles:proxy:get', profileId),
     saveProxy: (profileId: string, settings: ProxySettingsInput): Promise<ProxyProfileSettings> => ipcRenderer.invoke('profiles:proxy:save', profileId, settings),
     testProxy: (profileId: string, settings: ProxySettingsInput): Promise<ProxyTestResult> => ipcRenderer.invoke('profiles:proxy:test', profileId, settings)
+  },
+  proxyPools: {
+    list: (): Promise<ProxyPoolSummary[]> => ipcRenderer.invoke('proxy-pools:list'),
+    save: (input: ProxyPoolInput): Promise<ProxyPoolSummary> => ipcRenderer.invoke('proxy-pools:save', input),
+    delete: (poolId: string): Promise<void> => ipcRenderer.invoke('proxy-pools:delete', poolId),
+    getAssignment: (profileId: string): Promise<ProxyPoolAssignmentSummary | null> => ipcRenderer.invoke('proxy-pools:assignment:get', profileId),
+    assign: (profileId: string, input: ProxyPoolAssignmentInput | null): Promise<ProxyPoolAssignmentSummary | null> => ipcRenderer.invoke('proxy-pools:assignment:set', profileId, input),
+    rotate: (profileId: string): Promise<ProxyPoolAssignmentSummary> => ipcRenderer.invoke('proxy-pools:rotate', profileId),
+    checkHealth: (poolId: string): Promise<ProxyPoolSummary> => ipcRenderer.invoke('proxy-pools:health-check', poolId)
   },
   recorder: {
     start: (profileId: string): Promise<{ profileId: string }> => ipcRenderer.invoke('recorder:start', profileId),

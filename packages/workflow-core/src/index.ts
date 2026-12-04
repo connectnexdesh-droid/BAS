@@ -1,6 +1,15 @@
 import type { ActionType, WorkflowDefinition, WorkflowNodeDefinition } from './types';
 export * from './types';
 
+export const ACTION_TIMEOUT_DEFAULT_MS = 30_000;
+export const ACTION_TIMEOUT_MIN_MS = 100;
+export const ACTION_TIMEOUT_MAX_MS = 120_000;
+export const ACTION_RETRY_MAX = 3;
+export const TIMED_ACTIONS: readonly ActionType[] = [
+  'openUrl', 'click', 'typeText', 'selectOption', 'newTab', 'switchTab', 'closeTab', 'screenshot'
+];
+export const RETRYABLE_ACTIONS: readonly ActionType[] = ['openUrl', 'typeText', 'selectOption', 'screenshot'];
+
 const defaults: Record<ActionType, { label: string; config: Record<string, string | number | boolean> }> = {
   start: { label: 'Start', config: {} },
   openUrl: { label: 'Open URL', config: { url: 'https://example.com' } },
@@ -64,6 +73,27 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
       }
       if (typeof value === 'number' && !Number.isFinite(value)) {
         throw new Error('Config value "' + key + '" must be a finite number.');
+      }
+    }
+    const timeoutMs = node.data.config.timeoutMs;
+    if (timeoutMs !== undefined) {
+      if (!TIMED_ACTIONS.includes(node.action)) {
+        throw new Error('Action timeout is not supported for ' + node.action + ' nodes.');
+      }
+      if (typeof timeoutMs !== 'number' || !Number.isInteger(timeoutMs)
+        || timeoutMs < ACTION_TIMEOUT_MIN_MS || timeoutMs > ACTION_TIMEOUT_MAX_MS) {
+        throw new Error('Action timeout must be an integer between ' + ACTION_TIMEOUT_MIN_MS + ' and ' + ACTION_TIMEOUT_MAX_MS + ' ms on node ' + node.id + '.');
+      }
+    }
+
+    const retryCount = node.data.config.retryCount;
+    if (retryCount !== undefined) {
+      if (typeof retryCount !== 'number' || !Number.isInteger(retryCount)
+        || retryCount < 0 || retryCount > ACTION_RETRY_MAX) {
+        throw new Error('Retry count must be an integer between 0 and ' + ACTION_RETRY_MAX + ' on node ' + node.id + '.');
+      }
+      if (retryCount > 0 && !RETRYABLE_ACTIONS.includes(node.action)) {
+        throw new Error('Automatic retry is disabled for ' + node.action + ' because repeating it may duplicate side effects.');
       }
     }
   }

@@ -5,6 +5,8 @@ import { ReactFlow,
 } from '@xyflow/react';
 import { Play, Pause, Save, FolderOpen, Workflow, Globe, MousePointer2, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, PanelTopClose } from 'lucide-react';
 import {
+  ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, ACTION_TIMEOUT_MAX_MS, ACTION_TIMEOUT_MIN_MS,
+  RETRYABLE_ACTIONS, TIMED_ACTIONS,
   createDefaultWorkflow, createWorkflowNode, getExecutionOrder,
   type ActionType, type ExecutionTarget, type RuntimeLog,
   type WorkflowDefinition, type WorkflowNodeDefinition, type RecordedAction, type RecorderTab
@@ -352,6 +354,8 @@ export default function App() {
   const secondaryField = selected?.data.action === 'typeText' ? 'text'
     : selected?.data.action === 'selectOption' ? 'value'
     : selected?.data.action === 'newTab' ? 'url' : null;
+  const supportsTimeout = selected ? TIMED_ACTIONS.includes(selected.data.action) : false;
+  const supportsRetries = selected ? RETRYABLE_ACTIONS.includes(selected.data.action) : false;
 
   return (
     <div className="app">
@@ -452,6 +456,38 @@ export default function App() {
                   ? <input type="url" placeholder="https://example.com" value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} />
                   : <textarea value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} />}
               </label>}
+              {supportsTimeout && (
+                <div className="execution-policy">
+                  <div className="execution-policy-title">EXECUTION POLICY</div>
+                  <label>Action timeout (ms)
+                    <input
+                      type="number"
+                      min={ACTION_TIMEOUT_MIN_MS}
+                      max={ACTION_TIMEOUT_MAX_MS}
+                      step={100}
+                      value={String(selected.data.config.timeoutMs ?? ACTION_TIMEOUT_DEFAULT_MS)}
+                      onChange={(event) => updateSelected('timeoutMs', Number(event.target.value))}
+                    />
+                  </label>
+                  {supportsRetries ? (
+                    <>
+                      <label>Retry count (0–{ACTION_RETRY_MAX})
+                        <input
+                          type="number"
+                          min={0}
+                          max={ACTION_RETRY_MAX}
+                          step={1}
+                          value={String(selected.data.config.retryCount ?? 0)}
+                          onChange={(event) => updateSelected('retryCount', Number(event.target.value))}
+                        />
+                      </label>
+                      <div className="hint">Retries are off by default and only run for transient timeout or network failures.</div>
+                    </>
+                  ) : (
+                    <div className="hint">Automatic retries are disabled for this action to avoid repeating a possible side effect.</div>
+                  )}
+                </div>
+              )}
               {(selected.data.action === 'newTab' || selected.data.action === 'switchTab' || selected.data.action === 'closeTab') && <div className="hint">Use a unique tab name. New Tab creates it; Switch Tab and Close Tab target that same name.</div>}
               {selected.data.action === 'screenshot' && <div className="hint">Full-page PNG will be saved in your Windows Pictures/BAS Studio folder.</div>}
               {selected.data.action === 'start' && <div className="hint">Connect Start to the first action in your workflow.</div>}

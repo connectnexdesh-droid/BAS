@@ -53,7 +53,8 @@ The target editor is scenario/action-centric, with an optional graph view. Users
 - Supported actions: Start, Open URL, Click, Type Text, Select Option, New Tab, Switch Tab, Close Tab, Wait, Screenshot and Log.
 - The current runner executes one validated sequential path.
 - Pause and resume take effect at safe action boundaries; stop finishes the current Playwright action, then closes the session.
-- Per-action timeouts, retry/recovery, conditions, loops, variables and multithreading are future work.
+- Browser actions support configurable 100–120,000 ms timeouts; automatic retries are limited to three attempts and only enabled for Open URL, Type Text, Select Option and Screenshot on transient timeout/network failures.
+- Click and tab-management actions are deliberately not retried automatically to avoid duplicate side effects. Workflow-wide timeout, step debugging, failure routing, conditions, loops, variables and multithreading remain future work.
 
 ## Product scope exclusions
 

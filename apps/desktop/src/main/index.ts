@@ -10,7 +10,7 @@ const currentDir = path.dirname(fileURLToPath(import.meta.url));
 let mainWindow: BrowserWindow | null = null;
 
 function safeName(value: string): string {
-  return value.replace(/[<>:"/\\\\|?*\\u0000-\\u001F]/g, '-').trim().slice(0, 80) || 'workflow';
+  return Array.from(value).map((char) => '<>:"/\\|?*'.includes(char) || char.charCodeAt(0) < 32 ? '-' : char).join('').trim().slice(0, 80) || 'workflow';
 }
 
 function createWindow(): void {

@@ -8,9 +8,9 @@ export type { ProxyLaunchOptions } from './types';
 export class WorkflowRunner {
   private readonly adapters: Record<ExecutionTarget, RuntimeAdapter>;
 
-  constructor(screenshotDirectory: string, profileDirectory: string, proxy?: ProxyLaunchOptions) {
+  constructor(screenshotDirectory: string, proxy?: ProxyLaunchOptions) {
     this.adapters = {
-      local: new LocalPlaywrightRuntime(screenshotDirectory, profileDirectory, proxy),
+      local: new LocalPlaywrightRuntime(screenshotDirectory, proxy),
       cloud: new CloudRuntimeAdapter()
     };
   }

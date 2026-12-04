@@ -1,4 +1,4 @@
-import { chromium, type BrowserContext, type Page } from 'playwright';
+import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createId } from '@bas/workflow-core';
@@ -20,24 +20,23 @@ function number(node: WorkflowNodeDefinition, key: string, fallback: number): nu
 export class LocalPlaywrightRuntime implements RuntimeAdapter {
   constructor(
     private readonly screenshotDirectory: string,
-    private readonly profileDirectory: string,
     private readonly proxy?: ProxyLaunchOptions
   ) {}
 
   async run(nodes: WorkflowNodeDefinition[], emit: LogEmitter): Promise<{ executedNodes: number; screenshotPaths: string[] }> {
+    let browser: Browser | undefined;
     let context: BrowserContext | undefined;
     let page: Page | undefined;
     const screenshotPaths: string[] = [];
     let executedNodes = 0;
 
     try {
-      await fs.mkdir(this.profileDirectory, { recursive: true });
-      emitLog(emit, 'info', 'Launching local Chromium with a persistent browser profile.');
-      context = await chromium.launchPersistentContext(this.profileDirectory, {
+      emitLog(emit, 'info', 'Launching an isolated local Chromium execution session.');
+      browser = await chromium.launch({
         headless: false,
-        acceptDownloads: true,
         ...(this.proxy ? { proxy: this.proxy } : {})
       });
+      context = await browser.newContext({ acceptDownloads: true });
       const initialPages = context.pages();
       if (initialPages.length === 0) initialPages.push(await context.newPage());
       page = initialPages[0];
@@ -178,6 +177,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
       throw error;
     } finally {
       if (context) await context.close().catch(() => undefined);
+      if (browser) await browser.close().catch(() => undefined);
     }
   }
 }

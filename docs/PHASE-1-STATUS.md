@@ -1,7 +1,7 @@
 # BAS Studio Development Status
 
 ## Phase 1 — Desktop foundation
-- [x] Electron desktop shell with context isolation
+- [x] Electron desktop shell with context isolation and restricted preload bridge
 - [x] React + React Flow workflow canvas
 - [x] Action palette and node properties
 - [x] Workflow JSON save/load
@@ -9,34 +9,36 @@
 - [x] Execution log streaming
 - [x] Cloud runtime adapter boundary
 
-## Phase 2A — Persistent browser profiles
-- [x] Profile registry in the Electron user-data directory
-- [x] Create, list, select and delete browser profiles
-- [x] Separate persistent Chromium user-data directory per profile
-- [x] Persist cookies and browser session data between runs
-- [x] Prevent concurrent runs using the same profile
-- [x] Validate profile IDs in the main process; never accept renderer file paths
-- [x] Reject branched, merged, cyclic and disconnected workflows until flow-control semantics are implemented
+## Phase 2B — Recorder foundation
+- [x] Visible browser recorder
+- [x] Selector picker
+- [x] Multi-tab recorder controls
+- [x] Named-tab workflow actions
+- [x] Sensitive form values excluded from recording
 
-## Phase 2B — Next
-- [ ] Browser recorder
-- [ ] Selector picker
-- [ ] Multi-tab controls
-- [ ] Proxy and session manager
-- [ ] Retry policies and execution cancellation
+## Phase 0 — Product realignment
+- [x] Remove persistent browser profile UI and profile CRUD
+- [x] Remove per-profile proxy configuration and proxy-pool manager
+- [x] Remove profile IDs from recorder and workflow execution contracts
+- [x] Replace persistent browser profiles with isolated temporary Chromium sessions
+- [x] Preserve recorder, selector picker and multi-tab actions
+- [x] Keep the proxy launch adapter seam for future per-thread workflow proxy support
+- [ ] Run Windows typecheck/build and manual smoke tests
 
-## Later phases
-- [ ] Conditions, loops, variables, data tables and reusable subflows
-- [ ] Permissioned JavaScript sandbox
-- [ ] Cloud worker and SaaS control plane
-- [ ] User accounts, subscriptions, billing and licensing
-- [ ] Signed installer and auto-update
+## Current limitations
+- The workflow runner supports only a single sequential path.
+- Conditions, loops, variables, functions, resources and multithreading are not implemented yet.
+- The cloud runtime is a not-configured adapter.
+- Proxy configuration is not yet exposed as a workflow action/resource.
+
+## Next phase
+**Phase 2F — Execution Runtime:** implement run state, cancellation, pause/resume, timeouts, retry policies, execution history and failure diagnostics.
 
 ## Manual acceptance checks
-1. Start BAS Studio and confirm the Default profile is listed.
-2. Create two named profiles and verify both appear in the profile selector.
-3. Run the same workflow with each profile; confirm Chromium opens with separate user-data directories.
-4. Visit a test page that stores a harmless cookie/local-storage value, close the workflow and run it again using the same profile; verify the value persists.
-5. Verify two simultaneous runs cannot use the same profile, while different profiles are allowed.
-6. Delete a named profile and confirm it disappears from the list and its local browser data directory is removed.
-7. Create a disconnected or branched workflow and verify the engine rejects it with a clear validation message.
+1. Start browser recording and confirm a visible Chromium window opens.
+2. Confirm navigation, click, text entry and single-select actions are recorded.
+3. Confirm selector picking works and Escape cancels it.
+4. Confirm tabs can be created, selected and closed while keeping at least one tab open.
+5. Stop recording and confirm the Chromium session closes and recorded actions are appended.
+6. Run a simple sequential workflow and confirm its Chromium session closes after completion.
+7. Confirm the application has no Browser Profiles or Proxy Pools navigation or IPC methods.

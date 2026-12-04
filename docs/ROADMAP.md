@@ -53,7 +53,7 @@ AI Agent usage can have its own credit or subscription allowance, separate from 
 
 The current prototype already has an Electron/React desktop shell, a React Flow editor, workflow JSON persistence, local Playwright execution, a visible recorder, selector picking and named-tab actions.
 
-The current prototype also contains persistent browser-profile CRUD, per-profile proxy settings and proxy-pool assignment/rotation. These are prototype additions from the earlier incorrect AdsPower direction. **Phase 0 will remove them before the next automation-engine phase.** Basic per-thread proxy configuration will be reintroduced as a native workflow action/resource, not as a profile manager.
+Phase 0 has removed persistent browser-profile CRUD, per-profile proxy settings and proxy-pool assignment/rotation from the desktop app. Recording and workflow runs now use isolated temporary Chromium contexts. Basic per-thread proxy configuration will be reintroduced as a native workflow action/resource, not as a profile manager.
 
 The current runner supports only a single sequential path and a small action set. It is not yet BAS feature parity. Branching, loops, resources, functions, multithreading, the HTTP client, database editor, scheduler, compiler, custom app interface, premium licensing and AI Agent are still roadmap work.
 
@@ -61,16 +61,19 @@ The current runner supports only a single sequential path and a small action set
 
 ### Phase 0 — Product realignment and cleanup
 
-- Remove persistent Browser Profiles UI, profile CRUD, profile registry and profile-specific browser directories.
-- Remove per-profile proxy settings, proxy-pool UI, profile assignments and proxy rotation state.
-- Remove profile IDs from recorder and automation execution contracts.
-- Replace the profile-centric runtime with project execution sessions and isolated worker/thread browser processes.
-- Keep basic proxy support as a workflow action and resource input (HTTP/SOCKS5, authentication, bypass rules).
-- Keep the browser recorder, selector picker and tab management, adapting them to the active recording session.
-- Update README, architecture documentation, types and tests.
-- Preserve the existing branch as a rollback point; implement cleanup on a dedicated branch.
+**Status: Source cleanup implemented on a dedicated branch.**
 
-**Exit criteria:** no AdsPower-style profile or proxy-pool UI/API remains; recorder and local workflow execution still work; basic per-thread proxy configuration has a clear design.
+- Removed persistent Browser Profiles UI, profile CRUD, profile registry and profile-specific browser directories.
+- Removed per-profile proxy settings, proxy-pool UI, profile assignments and proxy rotation state.
+- Removed profile IDs from recorder and automation execution contracts.
+- Replaced persistent Chromium profile launches with isolated temporary BrowserContexts for recording and workflow execution.
+- Preserved the browser recorder, selector picker and multi-tab workflow actions.
+- Kept the runtime proxy adapter seam for future per-thread workflow proxy configuration.
+- Removed obsolete encrypted profile/proxy storage modules.
+- Updated README, architecture, workflow types and phase status documentation.
+- Legacy local browser data is not automatically deleted.
+
+**Verification still required:** run the Windows typecheck/build and manual recorder/workflow smoke tests before declaring Phase 0 fully verified.
 
 ### Phase 2F — Reliable execution runtime
 
@@ -382,11 +385,10 @@ There is deliberately no Browser Profiles, Antidetect Profiles or Proxy Pools se
 
 ## 7. Immediate next sequence
 
-1. Phase 0: remove AdsPower-style profile and proxy-pool scaffolding.
-2. Phase 2F: rebuild execution control around project runs and worker threads.
-3. Phase 2G: make the BAS-style Scenario Editor the primary workflow authoring experience.
-4. Phase 2H–2N: complete browser, logic, resource, multithread, HTTP, database and module capabilities.
-5. Phase 3A–3E: debugging, scheduler, compiler, Premium publishing and AI Agent.
-6. Phase 4–5: hybrid workers and commercial hardening.
+1. Phase 2F: build reliable execution control around project runs and worker threads.
+2. Phase 2G: make the BAS-style Scenario Editor the primary workflow authoring experience.
+3. Phase 2H–2N: complete browser, logic, resource, multithread, HTTP, database and module capabilities.
+4. Phase 3A–3E: debugging, scheduler, compiler, Premium publishing and AI Agent.
+5. Phase 4–5: hybrid workers and commercial hardening.
 
 This roadmap supersedes the earlier AdsPower-influenced roadmap.

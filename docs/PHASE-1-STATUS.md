@@ -76,6 +76,7 @@
 - [x] Clear Field and Press Key actions
 - [x] Scroll Page with direction and distance controls
 - [x] Frame-aware CSS selectors for click, type, select, hover, clear and drag/drop in a selected iframe
+- [x] Check checkbox/radio inputs and uncheck checkboxes
 - [ ] Native mouse/keyboard input modes, nested frame chains and frame-aware selector picking
 
 ## Current limitations
@@ -86,7 +87,7 @@
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2H — Browser Actions:** add a standalone wait-for-navigation trigger, nested frame chains, native input modes and checkbox/radio actions.
+**Phase 2H — Browser Actions:** add a standalone wait-for-navigation trigger, nested frame chains, native input modes and file upload/download actions.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.

@@ -143,7 +143,8 @@ The current runner supports only a single sequential path and a small action set
 - [x] Scroll the page up, down, left or right by a configurable distance.
 - Type text, clear fields, press keys and send special keys.
 - Native mouse and keyboard input modes where supported.
-- Interact with checkboxes/radio controls.
+- [x] Check checkbox/radio inputs and uncheck checkboxes.
+- [ ] Native mouse and keyboard input modes.
 - [x] Frame-aware CSS element targeting inside a selected iframe for click, type, select, hover, clear and drag/drop.
 - Tabs and windows.
 - [ ] Nested frame chains and frame-aware selector picking.

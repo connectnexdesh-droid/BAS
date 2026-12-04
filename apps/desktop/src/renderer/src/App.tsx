@@ -62,6 +62,8 @@ const actionButtons: { action: ActionType; label: string; icon: typeof Play }[] 
   { action: 'rightClick', label: 'Right Click', icon: MousePointer2 },
   { action: 'hover', label: 'Hover Element', icon: Hand },
   { action: 'clearField', label: 'Clear Field', icon: Eraser },
+  { action: 'check', label: 'Check Checkbox / Radio', icon: CheckCircle2 },
+  { action: 'uncheck', label: 'Uncheck Checkbox', icon: Square },
   { action: 'pressKey', label: 'Press Key', icon: Keyboard },
   { action: 'dragDrop', label: 'Drag and Drop', icon: Move },
   { action: 'scroll', label: 'Scroll Page', icon: ArrowDownUp },
@@ -665,7 +667,7 @@ export default function App() {
   };
 
   const configField = selected?.data.action === 'openUrl' ? 'url'
-    : selected?.data.action === 'click' || selected?.data.action === 'doubleClick' || selected?.data.action === 'rightClick' || selected?.data.action === 'hover' || selected?.data.action === 'clearField' ? 'selector'
+    : selected?.data.action === 'click' || selected?.data.action === 'doubleClick' || selected?.data.action === 'rightClick' || selected?.data.action === 'hover' || selected?.data.action === 'clearField' || selected?.data.action === 'check' || selected?.data.action === 'uncheck' ? 'selector'
     : selected?.data.action === 'dragDrop' ? 'sourceSelector'
     : selected?.data.action === 'pressKey' ? 'key'
     : selected?.data.action === 'scroll' ? 'direction'
@@ -948,7 +950,7 @@ export default function App() {
                 </label>}
                 <div className="hint">When enabled, this action waits for a full-page or same-document navigation and records the response status when available. It fails if no navigation occurs before the action timeout.</div>
               </>}
-              {selected && ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'dragDrop', 'typeText', 'selectOption'].includes(selected.data.action) && <label>Frame CSS selector (optional)
+              {selected && ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'dragDrop', 'typeText', 'selectOption'].includes(selected.data.action) && <label>Frame CSS selector (optional)
                 <input type="text" maxLength={512} placeholder="iframe[name='content']" value={String(selected.data.config.frameSelector ?? '')} onChange={(event) => updateSelected('frameSelector', event.target.value)} />
                 <span className="field-hint">Leave blank for the main page. Enter an iframe CSS selector to target elements inside that frame.</span>
               </label>}
@@ -1028,9 +1030,11 @@ export default function App() {
                   )}
                 </div>
               )}
-              {(selected.data.action === 'doubleClick' || selected.data.action === 'rightClick' || selected.data.action === 'hover' || selected.data.action === 'clearField' || selected.data.action === 'dragDrop' || selected.data.action === 'pressKey') && <div className="hint">This action can trigger page-side effects and is not automatically retried.</div>}
+              {(selected.data.action === 'doubleClick' || selected.data.action === 'rightClick' || selected.data.action === 'hover' || selected.data.action === 'clearField' || selected.data.action === 'check' || selected.data.action === 'uncheck' || selected.data.action === 'dragDrop' || selected.data.action === 'pressKey') && <div className="hint">This action can trigger page-side effects and is not automatically retried.</div>}
+              {selected.data.action === 'check' && <div className="hint">Checks a checkbox or radio input. The target must be a supported checkbox/radio element.</div>}
+              {selected.data.action === 'uncheck' && <div className="hint">Unchecks a checkbox. Radio inputs cannot be unchecked; use another radio option instead.</div>}
               {selected.data.action === 'scroll' && <div className="hint">Scrolls the active page by the selected pixel distance. Positive and negative direction is handled automatically.</div>}
-              {selected && ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'dragDrop', 'typeText', 'selectOption'].includes(selected.data.action) && String(selected.data.config.frameSelector ?? '').trim() !== '' && <div className="hint">Frame targeting uses the first matching iframe. The visual selector picker currently supports the main page only.</div>}
+              {selected && ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'dragDrop', 'typeText', 'selectOption'].includes(selected.data.action) && String(selected.data.config.frameSelector ?? '').trim() !== '' && <div className="hint">Frame targeting uses the first matching iframe. The visual selector picker currently supports the main page only.</div>}
               {selected.data.action === 'waitForLoadState' && <div className="hint">Waits for the current page to reach the selected document/network load state. Network idle waits until requests settle.</div>}
               {(selected.data.action === 'reload' || selected.data.action === 'goBack' || selected.data.action === 'goForward') && <div className="hint">Uses the active browser tab and respects the action timeout configured below.</div>}
               {(selected.data.action === 'newTab' || selected.data.action === 'switchTab' || selected.data.action === 'closeTab') && <div className="hint">Use a unique tab name. New Tab creates it; Switch Tab and Close Tab target that same name.</div>}

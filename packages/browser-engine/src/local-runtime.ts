@@ -228,6 +228,20 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             emitLog(emit, 'success', 'Cleared field ' + selector, node.id);
             break;
           }
+          case 'check': {
+            const selector = text(node, 'selector').trim();
+            if (!selector) throw new Error('Check Checkbox / Radio requires a CSS selector.');
+            await elementLocator(page, node, selector).check({ timeout: timeoutMs });
+            emitLog(emit, 'success', 'Checked checkbox/radio ' + selector, node.id);
+            break;
+          }
+          case 'uncheck': {
+            const selector = text(node, 'selector').trim();
+            if (!selector) throw new Error('Uncheck Checkbox requires a CSS selector.');
+            await elementLocator(page, node, selector).uncheck({ timeout: timeoutMs });
+            emitLog(emit, 'success', 'Unchecked checkbox ' + selector, node.id);
+            break;
+          }
           case 'pressKey': {
             const key = text(node, 'key').trim();
             if (!key) throw new Error('Press Key requires a key name.');

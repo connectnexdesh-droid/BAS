@@ -7,7 +7,7 @@ export const ACTION_TIMEOUT_MAX_MS = 120_000;
 export const ACTION_RETRY_MAX = 3;
 export const WORKFLOW_TIMEOUT_MAX_MS = 86_400_000;
 export const TIMED_ACTIONS: readonly ActionType[] = [
-  'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'pressKey', 'dragDrop', 'typeText', 'selectOption', 'newTab', 'screenshot'
+  'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'pressKey', 'dragDrop', 'typeText', 'selectOption', 'newTab', 'screenshot'
 ];
 export const RETRYABLE_ACTIONS: readonly ActionType[] = ['openUrl', 'waitForLoadState', 'typeText', 'selectOption', 'screenshot'];
 
@@ -23,6 +23,8 @@ const defaults: Record<ActionType, { label: string; config: Record<string, strin
   rightClick: { label: 'Right Click Element', config: { selector: 'button' } },
   hover: { label: 'Hover Element', config: { selector: 'button' } },
   clearField: { label: 'Clear Field', config: { selector: 'input' } },
+  check: { label: 'Check Checkbox / Radio', config: { selector: 'input[type="checkbox"]' } },
+  uncheck: { label: 'Uncheck Checkbox', config: { selector: 'input[type="checkbox"]' } },
   pressKey: { label: 'Press Key', config: { key: 'Enter', waitForNavigation: false, navigationWaitUntil: 'domcontentloaded' } },
   dragDrop: { label: 'Drag and Drop', config: { sourceSelector: '[draggable="true"]', targetSelector: '.drop-target' } },
   scroll: { label: 'Scroll Page', config: { direction: 'down', distancePx: 600 } },
@@ -120,7 +122,7 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
       }
     }
 
-    const frameAwareActions: ActionType[] = ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'dragDrop', 'typeText', 'selectOption'];
+    const frameAwareActions: ActionType[] = ['click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'dragDrop', 'typeText', 'selectOption'];
     if (node.data.config.frameSelector !== undefined) {
       if (!frameAwareActions.includes(node.action) || typeof node.data.config.frameSelector !== 'string' || node.data.config.frameSelector.length > 512) {
         throw new Error('Frame selector must be text up to 512 characters and is only supported by element actions on node ' + node.id + '.');

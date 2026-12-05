@@ -26,10 +26,25 @@ type RuntimeLoopFrame = {
   itemIndex?: number;
   conditionExpression?: string;
 };
+type RuntimeTryFrame = {
+  kind: 'try';
+  parentActive: boolean;
+  active: boolean;
+  startIndex: number;
+  catchIndex?: number;
+  finallyIndex?: number;
+  endIndex: number;
+  phase: 'try' | 'catch' | 'catchSkipped' | 'finally';
+  errorVariableName?: string;
+  pendingError?: unknown;
+  hasPendingError: boolean;
+  pendingControl?: { action: 'break' | 'continue'; loopStartIndex: number };
+};
 type RuntimeControlFrame =
   | { kind: 'if'; parentActive: boolean; condition: boolean; active: boolean; elseSeen: boolean }
   | { kind: 'switch'; parentActive: boolean; switchValue: ExpressionValue; matched: boolean; defaultSeen: boolean; active: boolean }
-  | RuntimeLoopFrame;
+  | RuntimeLoopFrame
+  | RuntimeTryFrame;
 
 function getLoopEndIndices(nodes: WorkflowNodeDefinition[]): Map<number, number> {
   const starts: number[] = [];
@@ -42,6 +57,25 @@ function getLoopEndIndices(nodes: WorkflowNodeDefinition[]): Map<number, number>
     }
   });
   return ends;
+}
+
+function getTryBlockIndices(nodes: WorkflowNodeDefinition[]): Map<number, { catchIndex?: number; finallyIndex?: number; endIndex: number }> {
+  const stack: Array<{ startIndex: number; catchIndex?: number; finallyIndex?: number }> = [];
+  const blocks = new Map<number, { catchIndex?: number; finallyIndex?: number; endIndex: number }>();
+  nodes.forEach((node, index) => {
+    if (node.action === 'try') stack.push({ startIndex: index });
+    else if (node.action === 'catch') {
+      const frame = stack[stack.length - 1];
+      if (frame) frame.catchIndex = index;
+    } else if (node.action === 'finally') {
+      const frame = stack[stack.length - 1];
+      if (frame) frame.finallyIndex = index;
+    } else if (node.action === 'endTry') {
+      const frame = stack.pop();
+      if (frame) blocks.set(frame.startIndex, { catchIndex: frame.catchIndex, finallyIndex: frame.finallyIndex, endIndex: index });
+    }
+  });
+  return blocks;
 }
 
 function emitLog(emit: LogEmitter, level: RuntimeLog['level'], message: string, nodeId?: string): void {
@@ -168,7 +202,79 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
     for (const variable of variableDefinitions) variableValues[variable.name] = variable.initialValue;
     const controlFrames: RuntimeControlFrame[] = [];
     const loopEndIndices = getLoopEndIndices(nodes);
+    const tryBlockIndices = getTryBlockIndices(nodes);
     const branchIsActive = (): boolean => controlFrames.every((frame) => frame.active);
+    const applyLoopControl = (action: 'break' | 'continue', loopStartIndex: number): number => {
+      const loopIndex = controlFrames.findIndex((frame) => frame.kind === 'loop' && frame.startIndex === loopStartIndex);
+      if (loopIndex < 0) throw new Error('The target loop is no longer active.');
+      for (let index = controlFrames.length - 1; index > loopIndex; index -= 1) {
+        const frame = controlFrames[index];
+        if (!frame || frame.kind !== 'try') continue;
+        if (frame.phase === 'finally') {
+          controlFrames.splice(index + 1);
+          frame.pendingControl = { action, loopStartIndex };
+          frame.hasPendingError = false;
+          frame.pendingError = undefined;
+          return frame.endIndex;
+        }
+        if ((frame.phase === 'try' || frame.phase === 'catch') && frame.finallyIndex !== undefined) {
+          controlFrames.splice(index + 1);
+          frame.phase = 'finally';
+          frame.active = frame.parentActive;
+          frame.pendingControl = { action, loopStartIndex };
+          frame.hasPendingError = false;
+          frame.pendingError = undefined;
+          return frame.finallyIndex + 1;
+        }
+        controlFrames.splice(index);
+      }
+      const loopFrame = controlFrames[loopIndex];
+      if (!loopFrame || loopFrame.kind !== 'loop') throw new Error('The target loop is no longer active.');
+      controlFrames.splice(loopIndex + 1);
+      if (action === 'break') {
+        controlFrames.splice(loopIndex);
+        return loopFrame.endIndex + 1;
+      }
+      return loopFrame.endIndex;
+    };
+    const routeErrorToTry = (error: unknown, failedNodeIndex: number): number | undefined => {
+      for (let index = controlFrames.length - 1; index >= 0; index -= 1) {
+        const frame = controlFrames[index];
+        if (!frame || frame.kind !== 'try') continue;
+        if (frame.startIndex === failedNodeIndex || frame.catchIndex === failedNodeIndex
+          || frame.finallyIndex === failedNodeIndex || frame.endIndex === failedNodeIndex) continue;
+        controlFrames.splice(index + 1);
+        if (frame.phase === 'try') {
+          if (frame.catchIndex !== undefined) {
+            frame.phase = 'catch';
+            frame.active = frame.parentActive;
+            frame.hasPendingError = false;
+            if (frame.errorVariableName) {
+              variableValues[frame.errorVariableName] = error instanceof Error ? error.message : String(error);
+            }
+            return frame.catchIndex + 1;
+          }
+          if (frame.finallyIndex !== undefined) {
+            frame.phase = 'finally';
+            frame.active = frame.parentActive;
+            frame.pendingError = error;
+            frame.hasPendingError = true;
+            return frame.finallyIndex + 1;
+          }
+          controlFrames.splice(index);
+          continue;
+        }
+        if (frame.phase === 'catch' && frame.finallyIndex !== undefined) {
+          frame.phase = 'finally';
+          frame.active = frame.parentActive;
+          frame.pendingError = error;
+          frame.hasPendingError = true;
+          return frame.finallyIndex + 1;
+        }
+        controlFrames.splice(index);
+      }
+      return undefined;
+    };
     const unsubscribeTimeout = control.onTimeout(() => {
       if (context) void context.close().catch(() => undefined);
     });
@@ -331,6 +437,50 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             emitLog(emit, 'info', 'Switch block completed.', node.id);
             break;
           }
+          case 'try': {
+            const parentActive = branchIsActive();
+            const block = tryBlockIndices.get(nodeIndex);
+            if (!block) throw new Error('Try block is missing its Catch, Finally or End Try markers.');
+            const errorVariableName = text(node, 'errorVariableName').trim();
+            if (errorVariableName) variableValues[errorVariableName] = '';
+            const frame: RuntimeTryFrame = {
+              kind: 'try', parentActive, active: parentActive, startIndex: nodeIndex,
+              ...block, phase: 'try', errorVariableName: errorVariableName || undefined,
+              hasPendingError: false
+            };
+            controlFrames.push(frame);
+            emitLog(emit, 'info', parentActive ? 'Entering Try block.' : 'Skipping Try block because its parent branch is inactive.', node.id);
+            break;
+          }
+          case 'catch': {
+            const frame = controlFrames[controlFrames.length - 1];
+            if (!frame || frame.kind !== 'try' || frame.phase !== 'try') throw new Error('Catch marker does not match an active Try block.');
+            frame.phase = 'catchSkipped';
+            frame.active = false;
+            emitLog(emit, 'info', 'No error was caught; skipping Catch block.', node.id);
+            break;
+          }
+          case 'finally': {
+            const frame = controlFrames[controlFrames.length - 1];
+            if (!frame || frame.kind !== 'try' || frame.phase === 'finally') throw new Error('Finally marker does not match an active Try block.');
+            frame.phase = 'finally';
+            frame.active = frame.parentActive;
+            emitLog(emit, 'info', 'Entering Finally block.', node.id);
+            break;
+          }
+          case 'endTry': {
+            const frame = controlFrames[controlFrames.length - 1];
+            if (!frame || frame.kind !== 'try') throw new Error('End Try marker does not match an open Try block.');
+            controlFrames.pop();
+            if (frame.pendingControl) {
+              nextNodeIndex = applyLoopControl(frame.pendingControl.action, frame.pendingControl.loopStartIndex);
+            } else if (frame.hasPendingError) {
+              throw frame.pendingError;
+            } else {
+              emitLog(emit, 'info', 'Try block completed.', node.id);
+            }
+            break;
+          }
           case 'for': {
             const parentActive = branchIsActive();
             const variableName = text(node, 'variableName').trim();
@@ -457,22 +607,14 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
           }
           case 'break':
           case 'continue': {
-            let loopFrameIndex = -1;
+            let loopFrame: RuntimeLoopFrame | undefined;
             for (let index = controlFrames.length - 1; index >= 0; index -= 1) {
-              if (controlFrames[index]?.kind === 'loop') { loopFrameIndex = index; break; }
+              const candidate = controlFrames[index];
+              if (candidate?.kind === 'loop') { loopFrame = candidate; break; }
             }
-            if (loopFrameIndex < 0) throw new Error(node.action === 'break' ? 'Break must run inside a loop.' : 'Continue must run inside a loop.');
-            const frame = controlFrames[loopFrameIndex];
-            if (!frame || frame.kind !== 'loop') throw new Error('Loop control frame is unavailable.');
-            if (node.action === 'break') {
-              controlFrames.splice(loopFrameIndex);
-              nextNodeIndex = frame.endIndex + 1;
-              emitLog(emit, 'info', 'Breaking out of the current loop.', node.id);
-            } else {
-              controlFrames.splice(loopFrameIndex + 1);
-              nextNodeIndex = frame.endIndex;
-              emitLog(emit, 'info', 'Continuing with the next loop iteration.', node.id);
-            }
+            if (!loopFrame) throw new Error(node.action === 'break' ? 'Break must run inside a loop.' : 'Continue must run inside a loop.');
+            nextNodeIndex = applyLoopControl(node.action, loopFrame.startIndex);
+            emitLog(emit, 'info', node.action === 'break' ? 'Breaking out of the current loop.' : 'Continuing with the next loop iteration.', node.id);
             break;
           }
           case 'start':
@@ -955,6 +1097,12 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
 
             failedNodes += 1;
             control.markNodeFailed();
+            const errorHandlerIndex = routeErrorToTry(error, nodeIndex);
+            if (errorHandlerIndex !== undefined) {
+              nextNodeIndex = errorHandlerIndex;
+              emitLog(emit, 'warning', 'Caught error: ' + (error instanceof Error ? error.message : String(error)) + '. Routing to the matching error handler.', node.id);
+              break;
+            }
             if (CONTROL_FLOW_ACTIONS.includes(node.action)) throw error;
             const nodePolicy = node.data.config.onError;
             const failureMode = nodePolicy === 'stop' || nodePolicy === 'continue'

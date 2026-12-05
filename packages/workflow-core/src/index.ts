@@ -7,7 +7,7 @@ export const ACTION_TIMEOUT_MIN_MS = 100;
 export const ACTION_TIMEOUT_MAX_MS = 120_000;
 export const ACTION_RETRY_MAX = 3;
 export const WORKFLOW_TIMEOUT_MAX_MS = 86_400_000;
-export const CONTROL_FLOW_MARKERS: readonly ActionType[] = ['if', 'else', 'endIf', 'switch', 'case', 'defaultCase', 'endSwitch', 'for', 'forEach', 'while', 'endLoop'];
+export const CONTROL_FLOW_MARKERS: readonly ActionType[] = ['if', 'else', 'endIf', 'switch', 'case', 'defaultCase', 'endSwitch', 'for', 'forEach', 'while', 'endLoop', 'try', 'catch', 'finally', 'endTry'];
 export const CONTROL_FLOW_ACTIONS: readonly ActionType[] = [...CONTROL_FLOW_MARKERS, 'break', 'continue'];
 export const MAX_LOOP_ITERATIONS = 10_000;
 export const TIMED_ACTIONS: readonly ActionType[] = [
@@ -60,6 +60,10 @@ const defaults: Record<ActionType, { label: string; config: Record<string, strin
   endLoop: { label: 'End Loop', config: {} },
   break: { label: 'Break Loop', config: {} },
   continue: { label: 'Continue Loop', config: {} },
+  try: { label: 'Try', config: { errorVariableName: '' } },
+  catch: { label: 'Catch', config: {} },
+  finally: { label: 'Finally', config: {} },
+  endTry: { label: 'End Try', config: {} },
   log: { label: 'Log', config: { message: 'Workflow step completed.' } }
 };
 
@@ -147,7 +151,7 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
 
   const ids = new Set<string>();
   let starts = 0;
-  const actions: ActionType[] = ['start', 'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'waitForElement', 'waitForUrl', 'waitForNavigation', 'waitForPopup', 'listenForDialog', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'pressKey', 'dragDrop', 'scroll', 'typeText', 'selectOption', 'newTab', 'switchTab', 'closeTab', 'wait', 'screenshot', 'setVariable', 'if', 'else', 'endIf', 'switch', 'case', 'defaultCase', 'endSwitch', 'for', 'forEach', 'while', 'endLoop', 'break', 'continue', 'log'];
+  const actions: ActionType[] = ['start', 'openUrl', 'reload', 'goBack', 'goForward', 'waitForLoadState', 'waitForElement', 'waitForUrl', 'waitForNavigation', 'waitForPopup', 'listenForDialog', 'click', 'doubleClick', 'rightClick', 'hover', 'clearField', 'check', 'uncheck', 'uploadFile', 'downloadFile', 'pressKey', 'dragDrop', 'scroll', 'typeText', 'selectOption', 'newTab', 'switchTab', 'closeTab', 'wait', 'screenshot', 'setVariable', 'if', 'else', 'endIf', 'switch', 'case', 'defaultCase', 'endSwitch', 'for', 'forEach', 'while', 'endLoop', 'break', 'continue', 'try', 'catch', 'finally', 'endTry', 'log'];
   for (const node of workflow.nodes) {
     if (!node || typeof node.id !== 'string' || !node.id.trim() || ids.has(node.id)) throw new Error('Node IDs must be present and unique.');
     ids.add(node.id);
@@ -195,6 +199,18 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
       const expression = node.data.config.conditionExpression;
       if (typeof expression !== 'string' || !expression.trim() || expression.length > 2048) {
         throw new Error('While condition must contain 1–2,048 characters on node ' + node.id + '.');
+      }
+    }
+    if (node.action === 'try') {
+      const errorVariableName = node.data.config.errorVariableName;
+      if (errorVariableName !== undefined && typeof errorVariableName !== 'string') {
+        throw new Error('Try error variable name must be text on node ' + node.id + '.');
+      }
+      if (typeof errorVariableName === 'string' && errorVariableName.trim()) {
+        const errorVariable = variables.find((variable) => variable.name === errorVariableName.trim());
+        if (!errorVariable || errorVariable.type !== 'string') {
+          throw new Error('Try error variable must reference a declared String workflow variable on node ' + node.id + '.');
+        }
       }
     }
     if (node.action === 'setVariable') {
@@ -451,14 +467,19 @@ export function getExecutionOrder(workflow: WorkflowDefinition): WorkflowNodeDef
   return ordered;
 }
 
-/** Validates balanced, properly nested If/Else and Switch/Case blocks. */
+/** Validates balanced, properly nested condition, switch, loop and error-handling blocks. */
 export function validateControlFlowStructure(nodes: WorkflowNodeDefinition[]): void {
-  const stack: Array<{ type: 'if' | 'switch' | 'loop'; elseSeen: boolean; defaultSeen: boolean }> = [];
+  type Frame =
+    | { type: 'if'; elseSeen: boolean }
+    | { type: 'switch'; defaultSeen: boolean }
+    | { type: 'loop' }
+    | { type: 'try'; catchSeen: boolean; finallySeen: boolean };
+  const stack: Frame[] = [];
   for (const node of nodes) {
     const current = stack[stack.length - 1];
     switch (node.action) {
       case 'if':
-        stack.push({ type: 'if', elseSeen: false, defaultSeen: false });
+        stack.push({ type: 'if', elseSeen: false });
         break;
       case 'else':
         if (!current || current.type !== 'if' || current.elseSeen) {
@@ -471,7 +492,7 @@ export function validateControlFlowStructure(nodes: WorkflowNodeDefinition[]): v
         stack.pop();
         break;
       case 'switch':
-        stack.push({ type: 'switch', elseSeen: false, defaultSeen: false });
+        stack.push({ type: 'switch', defaultSeen: false });
         break;
       case 'case':
         if (!current || current.type !== 'switch' || current.defaultSeen) {
@@ -491,10 +512,32 @@ export function validateControlFlowStructure(nodes: WorkflowNodeDefinition[]): v
       case 'for':
       case 'forEach':
       case 'while':
-        stack.push({ type: 'loop', elseSeen: false, defaultSeen: false });
+        stack.push({ type: 'loop' });
         break;
       case 'endLoop':
         if (!current || current.type !== 'loop') throw new Error('End Loop has no matching For, For Each or While block: ' + node.id + '.');
+        stack.pop();
+        break;
+      case 'try':
+        stack.push({ type: 'try', catchSeen: false, finallySeen: false });
+        break;
+      case 'catch':
+        if (!current || current.type !== 'try' || current.catchSeen || current.finallySeen) {
+          throw new Error('Catch must appear once inside its Try block and before Finally: ' + node.id + '.');
+        }
+        current.catchSeen = true;
+        break;
+      case 'finally':
+        if (!current || current.type !== 'try' || current.finallySeen) {
+          throw new Error('Finally must appear at most once inside its matching Try block: ' + node.id + '.');
+        }
+        current.finallySeen = true;
+        break;
+      case 'endTry':
+        if (!current || current.type !== 'try') throw new Error('End Try has no matching Try block: ' + node.id + '.');
+        if (!current.catchSeen && !current.finallySeen) {
+          throw new Error('Try must contain at least one Catch or Finally block: ' + node.id + '.');
+        }
         stack.pop();
         break;
       case 'break':
@@ -509,7 +552,7 @@ export function validateControlFlowStructure(nodes: WorkflowNodeDefinition[]): v
   }
   if (stack.length > 0) {
     const openBlock = stack[stack.length - 1];
-    const label = openBlock?.type === 'if' ? 'If' : openBlock?.type === 'switch' ? 'Switch' : 'Loop';
+    const label = openBlock?.type === 'if' ? 'If' : openBlock?.type === 'switch' ? 'Switch' : openBlock?.type === 'loop' ? 'Loop' : 'Try';
     throw new Error('Workflow contains an unclosed ' + label + ' block. Add its matching End marker.');
   }
 }

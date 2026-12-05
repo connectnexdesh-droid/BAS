@@ -98,6 +98,7 @@
 - [x] Dynamic `{{expression}}` interpolation in action text fields, labels and logs.
 - [x] Preserve compatibility with older workflow JSON files that do not contain a variables array.
 - [ ] Variable watch panel and visual expression builder.
+- [x] Built-in safe expression helpers for text, numeric calculations, date handling, conversions and JSON arrays.
 - [x] Structured nested If / Else / End If blocks with expression-based conditions.
 - [x] Structured Switch / Case / Default Case / End Switch blocks with exact type-aware matching and no implicit fall-through.
 - [x] For loops with inclusive numeric ranges, configurable signed steps and typed Number counters.
@@ -117,7 +118,7 @@
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2I — Expression tools:** add variable watch, string/number/date helpers, and a visual expression builder.
+**Phase 2I — Expression tools:** add a live variable watch panel and visual expression builder.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.
@@ -165,3 +166,5 @@
 33. Test Try/Catch/Finally, nested Try blocks, errors inside Catch and errors inside Finally; confirm correct error propagation to outer handlers.
 34. Test optional String error variables and confirm they contain the caught error message.
 35. Test Break and Continue across Try/Finally blocks; confirm each enclosing Finally runs before loop control is applied.
+36. Test safe expression helpers for string casing, trim, substring, replace, numeric rounding/clamping, date arithmetic/formatting and JSON array split/join/item/contains.
+37. Confirm unknown functions, invalid argument counts/types, invalid dates, malformed JSON and oversized helper results fail with clear errors; confirm arbitrary JavaScript and property access remain rejected.

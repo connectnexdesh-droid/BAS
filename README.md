@@ -18,7 +18,8 @@ BAS Studio is a Windows-first browser automation development environment for rec
 - Bounded For, For Each and While loops with Break / Continue and nested-loop support
 - Structured Try / Catch / Finally blocks with error-message variables and correct Finally execution during errors and loop exits
 - Safe expression evaluator for arithmetic, comparisons and boolean logic; no eval or arbitrary JavaScript execution
-- Dynamic text interpolation in action fields and logs using `{{variableName}}` or `{{expression}}`
+- Allowlisted expression helpers for string, numeric, date, conversion and JSON-array operations, with a built-in reference in the action inspector
+- Dynamic text interpolation in action fields and logs using `{{variableName}}` or `{{expression}}`; expressions also support safe helpers such as `upper(name)`, `round(price, 2)`, `formatDate(now(), 'YYYY-MM-DD')` and `jsonItem(itemsJson, 0)`
 - Workflow JSON save/load using native Windows dialogs
 - Local Chromium automation using Playwright
 - Visible browser recorder for navigation, clicks, text fields and single-select controls
@@ -101,6 +102,6 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for the BAS Free/Premium-aligned product 
 
 ## Security and commercial readiness
 
-The renderer has no direct Node.js access. Electron context isolation and a narrow preload API are enabled. Workflow data is validated in the main process. The expression engine deliberately does not expose arbitrary JavaScript execution, eval, function constructors or browser globals. Custom JavaScript remains a separately permissioned future capability.
+The renderer has no direct Node.js access. Electron context isolation and a narrow preload API are enabled. Workflow data is validated in the main process. The expression engine exposes only documented built-in helper functions; it does not expose arbitrary JavaScript execution, eval, property access, function constructors or browser globals. Custom JavaScript remains a separately permissioned future capability.
 
 Before commercial release, BAS still needs a broader credential vault, signed installers, auto-update infrastructure, cloud worker isolation, authentication, authorization, audit logging, licensing, billing, observability, abuse controls, and a formal security review.

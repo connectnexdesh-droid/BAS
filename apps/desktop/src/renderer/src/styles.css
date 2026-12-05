@@ -221,3 +221,14 @@ footer span:first-child { color: #66cba6; }
 .variable-row button:disabled { opacity:.4; cursor:not-allowed; }
 .inline-add-variable { min-height:24px; margin-left:5px; padding:0 7px; }
 .variable-card label { display:flex; flex-direction:column; gap:6px; color:#9caec6; font-size:9px; }
+
+
+/* Safe expression helper reference */
+.expression-functions { border:1px solid #2b405e; border-radius:6px; background:#111e32; overflow:hidden; }
+.expression-functions summary { padding:9px 10px; color:#b9c9df; font-size:9px; font-weight:700; cursor:pointer; list-style-position:inside; }
+.expression-function-list { display:flex; flex-direction:column; gap:10px; max-height:260px; overflow-y:auto; padding:0 10px 10px; }
+.expression-function-group { display:flex; flex-direction:column; gap:6px; }
+.expression-function-category { color:#7898c1; font-size:8px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+.expression-function { display:flex; flex-direction:column; gap:2px; padding-left:7px; border-left:2px solid #304a6d; }
+.expression-function code { color:#d3e2fb; font-size:9px; }
+.expression-function span { color:#91a3bd; font-size:8px; line-height:1.4; }

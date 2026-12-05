@@ -6,7 +6,7 @@ import { ReactFlow,
 import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, Eye, Upload, Download, MousePointer2, MousePointerClick, Hand, Eraser, Keyboard, Move, ArrowDownUp, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, ArrowLeft, ArrowRight, RefreshCw, PanelTopClose, ChevronUp, ChevronDown, ChevronRight, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2, Bookmark, Search, Braces, ShieldCheck, Shield } from 'lucide-react';
 import {
   ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, ACTION_TIMEOUT_MAX_MS, ACTION_TIMEOUT_MIN_MS,
-  CONTROL_FLOW_ACTIONS, CONTROL_FLOW_MARKERS, RETRYABLE_ACTIONS, TIMED_ACTIONS, WORKFLOW_TIMEOUT_MAX_MS,
+  CONTROL_FLOW_ACTIONS, CONTROL_FLOW_MARKERS, EXPRESSION_FUNCTIONS, RETRYABLE_ACTIONS, TIMED_ACTIONS, WORKFLOW_TIMEOUT_MAX_MS,
   createDefaultWorkflow, createId, createWorkflowNode, getExecutionOrder,
   type ActionType, type ExecutionTarget, type RuntimeLog,
   type WorkflowDefinition, type WorkflowExecutionSettings, type WorkflowNodeDefinition, type WorkflowVariableDefinition, type RecordedAction, type RecorderTab
@@ -1079,6 +1079,21 @@ export default function App() {
               {selected.data.action === 'finally' && <div className="hint">Finally runs after the Try/Catch path, whether the Try block succeeds or fails. It also runs before Break or Continue exits a surrounding loop.</div>}
               {['else', 'endIf', 'defaultCase', 'endSwitch', 'endLoop', 'endTry'].includes(selected.data.action) && <div className="hint">This is a structural control-flow marker. Keep it paired with its matching If, Switch, Loop or Try block and do not disable or run it by itself.</div>}
               {['break', 'continue'].includes(selected.data.action) && <div className="hint">This action must be placed inside a loop. Break exits the innermost loop; Continue skips to its next iteration. Any enclosing Finally blocks run before control leaves the Try block.</div>}
+              {['if', 'switch', 'case', 'setVariable', 'for', 'forEach', 'while'].includes(selected.data.action) && <details className="expression-functions">
+                <summary>Built-in expression helpers ({EXPRESSION_FUNCTIONS.length})</summary>
+                <div className="expression-function-list">
+                  {['String', 'Number', 'Date', 'Array / JSON', 'Conversion'].map((category) => (
+                    <div className="expression-function-group" key={category}>
+                      <div className="expression-function-category">{category}</div>
+                      {EXPRESSION_FUNCTIONS.filter((helper) => helper.category === category).map((helper) => (
+                        <div className="expression-function" key={helper.name}>
+                          <code>{helper.signature}</code><span>{helper.description}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </details>}
               {selected.data.action === 'setVariable' && <>
                 <label>Variable to update
                   <select value={String(selected.data.config.variableName ?? '')} onChange={(event) => {

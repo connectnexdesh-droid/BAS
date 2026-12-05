@@ -15,6 +15,7 @@ BAS Studio is a Windows-first browser automation development environment for rec
 - Versioned workflow schema, validation, and deterministic sequential execution ordering
 - Workflow-scoped typed variables (string, number, boolean) with a visual manager and Set Variable action
 - Structured, nested If / Else / End If and Switch / Case / Default Case / End Switch blocks in the Scenario Editor
+- Bounded For, For Each and While loops with Break / Continue and nested-loop support
 - Safe expression evaluator for arithmetic, comparisons and boolean logic; no eval or arbitrary JavaScript execution
 - Dynamic text interpolation in action fields and logs using `{{variableName}}` or `{{expression}}`
 - Workflow JSON save/load using native Windows dialogs
@@ -67,11 +68,11 @@ The NSIS installer is generated in apps/desktop/release.
 
 ## Supported workflow actions
 
-Start, Open URL, Click Element, Type Text, Select Option, New Tab, Switch Tab, Close Tab, Wait, Screenshot, Set Variable, If, Else, End If, Switch, Case, Default Case, End Switch, and Log.
+Start, Open URL, Click Element, Type Text, Select Option, New Tab, Switch Tab, Close Tab, Wait, Screenshot, Set Variable, If, Else, End If, Switch, Case, Default Case, End Switch, For, For Each, While, End Loop, Break, Continue, and Log.
 
 Phase 0 product realignment: persistent browser profiles, profile CRUD, per-profile proxy settings and proxy pools have been removed from the application. Browser recording and workflow runs now use isolated, temporary Chromium sessions. Basic proxy configuration will return as a workflow action/resource in a later phase.
 
-The recorder supports navigation, button/link clicks, text entry and single-select dropdowns. The selector picker highlights page elements and applies the selected CSS selector to the active node. The recorder tab strip can create, focus and close tabs; tab changes are captured as named workflow actions. Workflow runs can create, switch between and close named tabs. Captured steps are appended to the current workflow as editable nodes. The current workflow executor intentionally uses an ordered Scenario sequence. Typed workflow variables and a safe expression language are available, including structured If/Else and Switch/Case blocks; graph-based branching, loops and parallel execution remain unsupported.
+The recorder supports navigation, button/link clicks, text entry and single-select dropdowns. The selector picker highlights page elements and applies the selected CSS selector to the active node. The recorder tab strip can create, focus and close tabs; tab changes are captured as named workflow actions. Workflow runs can create, switch between and close named tabs. Captured steps are appended to the current workflow as editable nodes. The current workflow executor intentionally uses an ordered Scenario sequence. Typed workflow variables and a safe expression language are available, including structured If/Else, Switch/Case and bounded For/For Each/While loop blocks. Graph-based branching and parallel execution remain unsupported.
 
 ## Hybrid execution model
 

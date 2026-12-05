@@ -100,18 +100,23 @@
 - [ ] Variable watch panel and visual expression builder.
 - [x] Structured nested If / Else / End If blocks with expression-based conditions.
 - [x] Structured Switch / Case / Default Case / End Switch blocks with exact type-aware matching and no implicit fall-through.
-- [ ] Loops, Break / Continue and Try / Catch / Finally.
+- [x] For loops with inclusive numeric ranges, configurable signed steps and typed Number counters.
+- [x] For Each loops over JSON arrays of primitive values, assigned to typed workflow variables.
+- [x] While loops with safe expressions re-evaluated at each iteration.
+- [x] Break and Continue with innermost nested-loop semantics.
+- [x] A 10,000-iteration safety cap per loop; workflow-level timeout remains available.
+- [ ] Try / Catch / Finally and error routing.
 
 ## Current limitations
 - Failure handling currently supports Stop or Continue; branch-based Try/Catch/Finally and custom recovery handlers are not implemented.
-- The workflow runner uses an ordered Scenario sequence with structured conditional blocks; graph-based branching and loops remain unsupported.
+- The workflow runner uses an ordered Scenario sequence with structured conditional and loop blocks; graph-based branching and parallel execution remain unsupported.
 - Variable scopes are currently workflow-wide; local/global scopes, groups and a watch panel are not implemented.
 - Functions, resources and multithreading are not implemented yet.
 - The cloud runtime is a not-configured adapter.
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2I — Loops & error handling:** add For / For Each / While, Break / Continue and structured Try / Catch / Finally blocks.
+**Phase 2I — Error handling:** add structured Try / Catch / Finally blocks and error routing.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.
@@ -150,3 +155,7 @@
 24. Test Switch with string, number and boolean values, multiple Case blocks and Default Case; confirm exact type-aware matching and no fall-through.
 25. Test nested Switch inside If and If inside Switch; confirm the parent branch state is respected.
 26. Attempt to disable, run only, or partially run a structural marker; confirm the editor prevents unsafe operations or the runner rejects unbalanced partial blocks.
+27. Test For Loop inclusive ranges, negative steps, mismatched step directions, zero-step rejection and the 10,000-iteration cap.
+28. Test For Each with strings, numbers, booleans, empty arrays, malformed JSON, nested arrays/objects and incompatible variable types.
+29. Test While with true/false initial conditions, variable updates, Break, Continue and the 10,000-iteration cap.
+30. Test nested loops and Break / Continue inside nested If and Switch blocks; verify only the innermost loop is affected.

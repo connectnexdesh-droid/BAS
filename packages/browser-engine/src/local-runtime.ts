@@ -336,7 +336,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             const variableName = text(node, 'variableName').trim();
             const variable = variablesByName.get(variableName);
             const endIndex = loopEndIndices.get(nodeIndex);
-            if (!endIndex) throw new Error('For Loop is missing its End Loop marker.');
+            if (endIndex === undefined) throw new Error('For Loop is missing its End Loop marker.');
             if (!variable || variable.type !== 'number') throw new Error('For Loop requires a declared Number variable.');
             const startValue = parentActive ? evaluateExpression(text(node, 'startExpression'), variableValues) : 0;
             const endValue = parentActive ? evaluateExpression(text(node, 'endExpression'), variableValues) : 0;
@@ -362,7 +362,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             const variableName = text(node, 'variableName').trim();
             const variable = variablesByName.get(variableName);
             const endIndex = loopEndIndices.get(nodeIndex);
-            if (!endIndex) throw new Error('For Each Loop is missing its End Loop marker.');
+            if (endIndex === undefined) throw new Error('For Each Loop is missing its End Loop marker.');
             if (!variable) throw new Error('For Each Loop requires a declared workflow variable.');
             let items: ExpressionValue[] = [];
             if (parentActive) {
@@ -391,7 +391,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
           case 'while': {
             const parentActive = branchIsActive();
             const endIndex = loopEndIndices.get(nodeIndex);
-            if (!endIndex) throw new Error('While Loop is missing its End Loop marker.');
+            if (endIndex === undefined) throw new Error('While Loop is missing its End Loop marker.');
             const conditionExpression = text(node, 'conditionExpression');
             const condition = parentActive ? Boolean(evaluateExpression(conditionExpression, variableValues)) : false;
             const frame: RuntimeLoopFrame = {
@@ -411,9 +411,6 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
               emitLog(emit, 'info', 'Loop completed without an active iteration.', node.id);
               break;
             }
-            if (frame.iterations >= MAX_LOOP_ITERATIONS) {
-              throw new Error('Loop exceeded the safety limit of ' + MAX_LOOP_ITERATIONS + ' iterations.');
-            }
             if (frame.loopType === 'for') {
               const currentValue = variableValues[frame.variableName];
               if (typeof currentValue !== 'number' || frame.endValue === undefined || frame.step === undefined) {
@@ -422,6 +419,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
               const nextValue = currentValue + frame.step;
               const hasNext = frame.step > 0 ? nextValue <= frame.endValue : nextValue >= frame.endValue;
               if (hasNext) {
+                if (frame.iterations >= MAX_LOOP_ITERATIONS) throw new Error('Loop exceeded the safety limit of ' + MAX_LOOP_ITERATIONS + ' iterations.');
                 frame.iterations += 1;
                 frame.currentValue = nextValue;
                 variableValues[frame.variableName] = nextValue;
@@ -433,6 +431,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             } else if (frame.loopType === 'forEach') {
               const nextItemIndex = (frame.itemIndex ?? 0) + 1;
               if (frame.items && nextItemIndex < frame.items.length) {
+                if (frame.iterations >= MAX_LOOP_ITERATIONS) throw new Error('Loop exceeded the safety limit of ' + MAX_LOOP_ITERATIONS + ' iterations.');
                 frame.itemIndex = nextItemIndex;
                 frame.iterations += 1;
                 const variable = variablesByName.get(frame.variableName);
@@ -446,6 +445,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             } else {
               const condition = Boolean(evaluateExpression(frame.conditionExpression ?? 'false', variableValues));
               if (condition) {
+                if (frame.iterations >= MAX_LOOP_ITERATIONS) throw new Error('Loop exceeded the safety limit of ' + MAX_LOOP_ITERATIONS + ' iterations.');
                 frame.iterations += 1;
                 nextNodeIndex = frame.startIndex + 1;
               } else {

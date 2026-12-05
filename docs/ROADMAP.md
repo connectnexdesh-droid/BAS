@@ -173,8 +173,8 @@ The current runner supports only a single sequential path and a small action set
 
 - [x] Structured nested If / Else / End If blocks with expression-based conditions.
 - [x] Structured Switch / Case / Default Case / End Switch blocks with exact type-aware matching and no implicit fall-through.
-- [ ] For, For Each and While loops.
-- [ ] Break, Continue and nested loops.
+- [x] For, For Each and While loops with nested-loop support and a 10,000-iteration safety limit per loop.
+- [x] Break and Continue target the innermost active loop.
 - [ ] Try / Catch / Finally and error routing.
 - [x] Workflow-scoped typed variables (string, number, boolean) with initial values and validation.
 - [x] Set Variable action with literal or expression-based assignment.

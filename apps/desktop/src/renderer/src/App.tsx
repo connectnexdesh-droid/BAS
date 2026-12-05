@@ -6,7 +6,7 @@ import { ReactFlow,
 import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, Eye, Upload, Download, MousePointer2, MousePointerClick, Hand, Eraser, Keyboard, Move, ArrowDownUp, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, ArrowLeft, ArrowRight, RefreshCw, PanelTopClose, ChevronUp, ChevronDown, ChevronRight, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2, Bookmark, Search, Braces } from 'lucide-react';
 import {
   ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, ACTION_TIMEOUT_MAX_MS, ACTION_TIMEOUT_MIN_MS,
-  CONTROL_FLOW_ACTIONS, RETRYABLE_ACTIONS, TIMED_ACTIONS, WORKFLOW_TIMEOUT_MAX_MS,
+  CONTROL_FLOW_ACTIONS, CONTROL_FLOW_MARKERS, RETRYABLE_ACTIONS, TIMED_ACTIONS, WORKFLOW_TIMEOUT_MAX_MS,
   createDefaultWorkflow, createId, createWorkflowNode, getExecutionOrder,
   type ActionType, type ExecutionTarget, type RuntimeLog,
   type WorkflowDefinition, type WorkflowExecutionSettings, type WorkflowNodeDefinition, type WorkflowVariableDefinition, type RecordedAction, type RecorderTab
@@ -89,6 +89,12 @@ const actionButtons: { action: ActionType; label: string; icon: typeof Play }[] 
   { action: 'case', label: 'Case', icon: Braces },
   { action: 'defaultCase', label: 'Default Case', icon: Braces },
   { action: 'endSwitch', label: 'End Switch', icon: Braces },
+  { action: 'for', label: 'For Loop', icon: RefreshCw },
+  { action: 'forEach', label: 'For Each Loop', icon: ListChecks },
+  { action: 'while', label: 'While Loop', icon: RefreshCw },
+  { action: 'endLoop', label: 'End Loop', icon: Braces },
+  { action: 'break', label: 'Break', icon: X },
+  { action: 'continue', label: 'Continue', icon: ArrowRight },
   { action: 'log', label: 'Log', icon: Terminal }
 ];
 
@@ -241,7 +247,7 @@ export default function App() {
 
   const setScenarioGroupEnabled = (nodeIds: string[], enabled: boolean) => {
     const ids = new Set(nodeIds);
-    setNodes((items) => items.map((node) => ids.has(node.id) && !CONTROL_FLOW_ACTIONS.includes(node.data.action)
+    setNodes((items) => items.map((node) => ids.has(node.id) && !CONTROL_FLOW_MARKERS.includes(node.data.action)
       ? { ...node, data: { ...node.data, config: { ...node.data.config, enabled } } }
       : node));
     setStatus(enabled ? 'All actions in the group enabled' : 'All actions in the group disabled');
@@ -897,8 +903,8 @@ export default function App() {
                         </button>
                         <div className="scenario-group-controls">
                           <button title="Run this group" disabled={running || recording || recordingBusy || scenarioSearch.trim().length > 0 || section.nodes.some((node) => CONTROL_FLOW_ACTIONS.includes(node.data.action))} onClick={() => void run(section.nodes[0].id, section.nodes[section.nodes.length - 1].id)}><Play size={12} /> Run group</button>
-                          <button title={section.nodes.filter((node) => !CONTROL_FLOW_ACTIONS.includes(node.data.action)).every((node) => node.data.config.enabled === false) ? 'Enable group' : 'Disable group'} disabled={running || recording || recordingBusy || section.nodes.every((node) => CONTROL_FLOW_ACTIONS.includes(node.data.action))} onClick={() => setScenarioGroupEnabled(section.nodes.map((node) => node.id), section.nodes.filter((node) => !CONTROL_FLOW_ACTIONS.includes(node.data.action)).every((node) => node.data.config.enabled === false))}>
-                            {section.nodes.filter((node) => !CONTROL_FLOW_ACTIONS.includes(node.data.action)).every((node) => node.data.config.enabled === false) ? 'Enable all' : 'Disable all'}
+                          <button title={section.nodes.filter((node) => !CONTROL_FLOW_MARKERS.includes(node.data.action)).every((node) => node.data.config.enabled === false) ? 'Enable group' : 'Disable group'} disabled={running || recording || recordingBusy || section.nodes.every((node) => CONTROL_FLOW_ACTIONS.includes(node.data.action))} onClick={() => setScenarioGroupEnabled(section.nodes.map((node) => node.id), section.nodes.filter((node) => !CONTROL_FLOW_MARKERS.includes(node.data.action)).every((node) => node.data.config.enabled === false))}>
+                            {section.nodes.filter((node) => !CONTROL_FLOW_MARKERS.includes(node.data.action)).every((node) => node.data.config.enabled === false) ? 'Enable all' : 'Disable all'}
                           </button>
                         </div>
                       </div>
@@ -1033,7 +1039,31 @@ export default function App() {
                 </label>
                 <div className="hint">Use workflow variables and the safe expression operators. If uses Else and End If markers. Switch compares each Case expression by exact value and type; each Case is a separate branch with no fall-through.</div>
               </>}
-              {['else', 'endIf', 'defaultCase', 'endSwitch'].includes(selected.data.action) && <div className="hint">This is a structural control-flow marker. Keep it paired with its matching If or Switch block and do not disable or run it by itself.</div>}
+              {['for', 'forEach'].includes(selected.data.action) && <>
+                <label>Loop variable
+                  <select value={String(selected.data.config.variableName ?? '')} onChange={(event) => updateSelected('variableName', event.target.value)}>
+                    <option value="">Choose a variable</option>
+                    {(base.variables ?? []).filter((variable) => selected.data.action !== 'for' || variable.type === 'number').map((variable) => <option key={variable.id} value={variable.name}>{variable.name} · {variable.type}</option>)}
+                  </select>
+                </label>
+                {selected.data.action === 'for' ? <>
+                  <label>Start expression<textarea rows={2} spellCheck={false} value={String(selected.data.config.startExpression ?? '0')} onChange={(event) => updateSelected('startExpression', event.target.value)} /></label>
+                  <label>End expression (inclusive)<textarea rows={2} spellCheck={false} value={String(selected.data.config.endExpression ?? '4')} onChange={(event) => updateSelected('endExpression', event.target.value)} /></label>
+                  <label>Step expression<textarea rows={2} spellCheck={false} value={String(selected.data.config.stepExpression ?? '1')} onChange={(event) => updateSelected('stepExpression', event.target.value)} /></label>
+                  <div className="hint">Runs from Start through End, inclusive. Use a positive step to count up or a negative step to count down. The counter must be a Number variable and the step cannot be zero.</div>
+                </> : <>
+                  <label>Items expression (JSON array text)
+                    <textarea rows={3} spellCheck={false} placeholder={"'[\"red\", \"green\", \"blue\"]'"} value={String(selected.data.config.itemsExpression ?? "'[\"one\", \"two\"]'")} onChange={(event) => updateSelected('itemsExpression', event.target.value)} />
+                  </label>
+                  <div className="hint">The expression must return JSON array text containing primitive values, for example <code>{'\'["red", "green"]\''}</code>. Each item is assigned to the selected workflow variable.</div>
+                </>}
+              </>}
+              {selected.data.action === 'while' && <>
+                <label>While condition expression<textarea rows={3} spellCheck={false} placeholder="counter < 10" value={String(selected.data.config.conditionExpression ?? 'false')} onChange={(event) => updateSelected('conditionExpression', event.target.value)} /></label>
+                <div className="hint">The condition is checked before the first iteration and again at each End Loop. Update the variables used by the condition inside the loop.</div>
+              </>}
+              {['else', 'endIf', 'defaultCase', 'endSwitch', 'endLoop'].includes(selected.data.action) && <div className="hint">This is a structural control-flow marker. Keep it paired with its matching If, Switch or Loop block and do not disable or run it by itself.</div>}
+              {['break', 'continue'].includes(selected.data.action) && <div className="hint">This action must be placed inside a loop. Break exits the innermost loop; Continue skips to its next iteration.</div>}
               {selected.data.action === 'setVariable' && <>
                 <label>Variable to update
                   <select value={String(selected.data.config.variableName ?? '')} onChange={(event) => {
@@ -1186,7 +1216,7 @@ export default function App() {
                         </div>
                         : <textarea value={String(selected.data.config[secondaryField] ?? '')} onChange={(event) => updateSelected(secondaryField, event.target.value)} />}
               </label>}
-              {selected.data.action !== 'start' && !CONTROL_FLOW_ACTIONS.includes(selected.data.action) && (
+              {selected.data.action !== 'start' && !CONTROL_FLOW_MARKERS.includes(selected.data.action) && (
                 <label className="toggle-row">
                   <span>Enable this action</span>
                   <input type="checkbox" checked={selected.data.config.enabled !== false} onChange={(event) => updateSelected('enabled', event.target.checked)} />

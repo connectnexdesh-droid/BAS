@@ -142,7 +142,8 @@ function parseJson(value: ExpressionValue, name: string): unknown {
 function parsePrimitiveArray(value: ExpressionValue, name: string): ExpressionValue[] {
   const parsed = parseJson(value, name);
   if (!Array.isArray(parsed) || parsed.length > 10_000
-    || parsed.some((item) => item !== null && !['string', 'number', 'boolean'].includes(typeof item))) {
+    || parsed.some((item) => item !== null && (!['string', 'number', 'boolean'].includes(typeof item)
+      || (typeof item === 'number' && !Number.isFinite(item))))) {
     throw new Error(name + ' requires a JSON array containing up to 10,000 primitive values.');
   }
   return parsed as ExpressionValue[];
@@ -164,10 +165,10 @@ function evaluateBuiltinFunction(name: string, args: ExpressionValue[]): Express
   switch (name) {
     case 'upper':
       assertArity(name, args, 1);
-      return requireString(args[0] ?? null, name).toUpperCase();
+      return checkedString(requireString(args[0] ?? null, name).toUpperCase(), name);
     case 'lower':
       assertArity(name, args, 1);
-      return requireString(args[0] ?? null, name).toLowerCase();
+      return checkedString(requireString(args[0] ?? null, name).toLowerCase(), name);
     case 'trim':
       assertArity(name, args, 1);
       return requireString(args[0] ?? null, name).trim();
@@ -370,8 +371,8 @@ function evaluateBuiltinFunction(name: string, args: ExpressionValue[]): Express
         h: 3_600_000, hours: 3_600_000, d: 86_400_000, days: 86_400_000,
         w: 604_800_000, weeks: 604_800_000
       };
-      const divisor = divisors[unit];
-      if (divisor === undefined) throw new Error('dateDiff unit must be milliseconds, seconds, minutes, hours, days or weeks.');
+      if (!Object.prototype.hasOwnProperty.call(divisors, unit)) throw new Error('dateDiff unit must be milliseconds, seconds, minutes, hours, days or weeks.');
+      const divisor = divisors[unit]!;
       return (end - start) / divisor;
     }
     case 'datePart': {
@@ -383,9 +384,8 @@ function evaluateBuiltinFunction(name: string, args: ExpressionValue[]): Express
         hour: date.getUTCHours(), minute: date.getUTCMinutes(), second: date.getUTCSeconds(),
         weekday: date.getUTCDay()
       };
-      const result = parts[part];
-      if (result === undefined) throw new Error('datePart must be year, month, day, hour, minute, second or weekday.');
-      return result;
+      if (!Object.prototype.hasOwnProperty.call(parts, part)) throw new Error('datePart must be year, month, day, hour, minute, second or weekday.');
+      return parts[part]!;
     }
     case 'formatDate': {
       assertArity(name, args, 2);

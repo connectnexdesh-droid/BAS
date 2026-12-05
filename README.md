@@ -14,6 +14,7 @@ BAS Studio is a Windows-first browser automation development environment for rec
 - Action palette, node configuration inspector, and execution console
 - Versioned workflow schema, validation, and deterministic sequential execution ordering
 - Workflow-scoped typed variables (string, number, boolean) with a visual manager and Set Variable action
+- Live variable watch panel that updates during execution and retains final values after completion
 - Structured, nested If / Else / End If and Switch / Case / Default Case / End Switch blocks in the Scenario Editor
 - Bounded For, For Each and While loops with Break / Continue and nested-loop support
 - Structured Try / Catch / Finally blocks with error-message variables and correct Finally execution during errors and loop exits

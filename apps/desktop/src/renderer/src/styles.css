@@ -232,3 +232,9 @@ footer span:first-child { color: #66cba6; }
 .expression-function { display:flex; flex-direction:column; gap:2px; padding-left:7px; border-left:2px solid #304a6d; }
 .expression-function code { color:#d3e2fb; font-size:9px; }
 .expression-function span { color:#91a3bd; font-size:8px; line-height:1.4; }
+
+
+/* Live variable watch */
+.variable-watch-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:7px 9px; border:1px solid #263a55; border-radius:5px; background:#101b2d; }
+.variable-watch-row span { min-width:0; overflow:hidden; color:#aebed4; font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
+.variable-watch-row code { max-width:65%; overflow:hidden; color:#d5e6ff; font-size:9px; text-align:right; text-overflow:ellipsis; white-space:nowrap; }

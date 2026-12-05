@@ -81,6 +81,13 @@ function getTryBlockIndices(nodes: WorkflowNodeDefinition[]): Map<number, { catc
 function emitLog(emit: LogEmitter, level: RuntimeLog['level'], message: string, nodeId?: string): void {
   emit({ id: createId('log'), timestamp: new Date().toISOString(), level, message, nodeId });
 }
+
+function emitVariableSnapshot(emit: LogEmitter, variables: Record<string, ExpressionValue>, nodeId?: string): void {
+  emit({
+    id: createId('variables'), timestamp: new Date().toISOString(), level: 'info', message: '',
+    kind: 'variables', variables: { ...variables }, nodeId
+  });
+}
 function text(node: WorkflowNodeDefinition, key: string, fallback = ''): string {
   const value = node.data.config[key];
   return typeof value === 'string' ? value : fallback;
@@ -200,6 +207,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
     const variableValues: Record<string, ExpressionValue> = Object.create(null) as Record<string, ExpressionValue>;
     const variablesByName = new Map(variableDefinitions.map((variable) => [variable.name, variable]));
     for (const variable of variableDefinitions) variableValues[variable.name] = variable.initialValue;
+    emitVariableSnapshot(emit, variableValues);
     const controlFrames: RuntimeControlFrame[] = [];
     const loopEndIndices = getLoopEndIndices(nodes);
     const tryBlockIndices = getTryBlockIndices(nodes);
@@ -251,6 +259,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             frame.hasPendingError = false;
             if (frame.errorVariableName) {
               variableValues[frame.errorVariableName] = error instanceof Error ? error.message : String(error);
+              emitVariableSnapshot(emit, variableValues);
             }
             return frame.catchIndex + 1;
           }
@@ -442,7 +451,10 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             const block = tryBlockIndices.get(nodeIndex);
             if (!block) throw new Error('Try block is missing its Catch, Finally or End Try markers.');
             const errorVariableName = text(node, 'errorVariableName').trim();
-            if (errorVariableName) variableValues[errorVariableName] = '';
+            if (errorVariableName) {
+              variableValues[errorVariableName] = '';
+              emitVariableSnapshot(emit, variableValues, node.id);
+            }
             const frame: RuntimeTryFrame = {
               kind: 'try', parentActive, active: parentActive, startIndex: nodeIndex,
               ...block, phase: 'try', errorVariableName: errorVariableName || undefined,
@@ -503,7 +515,10 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
               variableName, currentValue: startValue, endValue, step: stepValue
             };
             controlFrames.push(frame);
-            if (hasFirstIteration) variableValues[variableName] = startValue;
+            if (hasFirstIteration) {
+              variableValues[variableName] = startValue;
+              emitVariableSnapshot(emit, variableValues, node.id);
+            }
             emitLog(emit, 'info', hasFirstIteration ? 'Entering For Loop at ' + startValue + '.' : 'For Loop has no iterations.', node.id);
             break;
           }
@@ -534,7 +549,10 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
               variableName, items, itemIndex: 0
             };
             controlFrames.push(frame);
-            if (hasFirstIteration) variableValues[variableName] = coerceVariableValue(items[0] ?? null, variable);
+            if (hasFirstIteration) {
+              variableValues[variableName] = coerceVariableValue(items[0] ?? null, variable);
+              emitVariableSnapshot(emit, variableValues, node.id);
+            }
             emitLog(emit, 'info', hasFirstIteration ? 'Entering For Each Loop with ' + items.length + ' item(s).' : 'For Each Loop has no items.', node.id);
             break;
           }
@@ -573,6 +591,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
                 frame.iterations += 1;
                 frame.currentValue = nextValue;
                 variableValues[frame.variableName] = nextValue;
+                emitVariableSnapshot(emit, variableValues, node.id);
                 nextNodeIndex = frame.startIndex + 1;
               } else {
                 controlFrames.pop();
@@ -587,6 +606,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
                 const variable = variablesByName.get(frame.variableName);
                 if (!variable) throw new Error('For Each target variable no longer exists.');
                 variableValues[frame.variableName] = coerceVariableValue(frame.items[nextItemIndex] ?? null, variable);
+                emitVariableSnapshot(emit, variableValues, node.id);
                 nextNodeIndex = frame.startIndex + 1;
               } else {
                 controlFrames.pop();
@@ -630,6 +650,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
               : node.data.config.value ?? '';
             const nextValue = coerceVariableValue(rawValue, variable);
             variableValues[variableName] = nextValue;
+            emitVariableSnapshot(emit, variableValues, node.id);
             emitLog(emit, 'success', 'Set variable "' + variableName + '" = ' + formatExpressionValue(nextValue) + '.', node.id);
             break;
           }

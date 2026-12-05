@@ -69,6 +69,9 @@ export interface RuntimeLog {
   level: LogLevel;
   message: string;
   nodeId?: string;
+  /** Internal IPC event used to update the live variable watch without adding a console log row. */
+  kind?: 'log' | 'variables';
+  variables?: Record<string, string | number | boolean | null>;
 }
 
 export interface ExecutionResult {

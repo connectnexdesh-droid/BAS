@@ -115,6 +115,7 @@ export default function App() {
   const selectedIdRef = useRef<string | null>(null);
   selectedIdRef.current = selectedId;
   const [logs, setLogs] = useState<RuntimeLog[]>([]);
+  const [runtimeVariables, setRuntimeVariables] = useState<Record<string, string | number | boolean | null>>({});
   const [target, setTarget] = useState<ExecutionTarget>('local');
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState('Ready to build');
@@ -134,7 +135,13 @@ export default function App() {
   const selected = nodes.find((node) => node.id === selectedId);
   const nodeTypes = useMemo(() => ({}), []);
 
-  useEffect(() => window.bas.automation.onLog((entry) => setLogs((current) => [...current, entry])), []);
+  useEffect(() => window.bas.automation.onLog((entry) => {
+    if (entry.kind === 'variables') {
+      setRuntimeVariables(entry.variables ?? {});
+      return;
+    }
+    setLogs((current) => [...current, entry]);
+  }), []);
 
   useEffect(() => window.bas.automation.onState(({ runId, state }) => {
     if (runIdRef.current && runIdRef.current !== runId) return;
@@ -674,6 +681,7 @@ export default function App() {
   const run = async (startAtNodeId?: string, endAtNodeId?: string) => {
     if (running || recording || recordingBusy) return;
     setLogs([]);
+    setRuntimeVariables(Object.fromEntries((base.variables ?? []).map((variable) => [variable.name, variable.initialValue])));
     setRunning(true);
     setPaused(false);
     setStatus(startAtNodeId && endAtNodeId === startAtNodeId
@@ -1022,6 +1030,16 @@ export default function App() {
                 </div>
               ))}
               {(base.variables ?? []).length === 0 && <div className="field-hint">No variables created yet.</div>}
+              <div className="properties-section-title">VARIABLE WATCH</div>
+              <div className="hint">Live workflow values update during execution and remain visible after the run completes.</div>
+              {(base.variables ?? []).map((variable) => {
+                const hasRuntimeValue = Object.prototype.hasOwnProperty.call(runtimeVariables, variable.name);
+                const value = hasRuntimeValue ? runtimeVariables[variable.name] : variable.initialValue;
+                return <div className="variable-watch-row" key={'watch-' + variable.id}>
+                  <span>{variable.name}</span><code>{value === null ? 'null' : String(value)}</code>
+                </div>;
+              })}
+              {(base.variables ?? []).length === 0 && <div className="field-hint">Add a workflow variable to watch its runtime value.</div>}
             </div>
           ) : (
             <div className="properties">

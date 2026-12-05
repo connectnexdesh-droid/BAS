@@ -97,7 +97,8 @@
 - [x] Safe expression parser for arithmetic, comparison, equality and boolean operators; no eval or arbitrary JavaScript.
 - [x] Dynamic `{{expression}}` interpolation in action text fields, labels and logs.
 - [x] Preserve compatibility with older workflow JSON files that do not contain a variables array.
-- [ ] Variable watch panel and visual expression builder.
+- [x] Live variable watch panel for workflow-scoped values, updated by Set Variable, For, For Each and error handlers.
+- [ ] Visual expression builder and additional variable scopes/groups.
 - [x] Built-in safe expression helpers for text, numeric calculations, date handling, conversions and JSON arrays.
 - [x] Structured nested If / Else / End If blocks with expression-based conditions.
 - [x] Structured Switch / Case / Default Case / End Switch blocks with exact type-aware matching and no implicit fall-through.
@@ -168,3 +169,4 @@
 35. Test Break and Continue across Try/Finally blocks; confirm each enclosing Finally runs before loop control is applied.
 36. Test safe expression helpers for string casing, trim, substring, replace, numeric rounding/clamping, date arithmetic/formatting and JSON array split/join/item/contains.
 37. Confirm unknown functions, invalid argument counts/types, invalid dates, malformed JSON and oversized helper results fail with clear errors; confirm arbitrary JavaScript and property access remain rejected.
+38. Run workflows that update variables through Set Variable, For, For Each and Try/Catch; confirm the live watch panel updates values and retains the final values after completion.

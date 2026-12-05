@@ -181,7 +181,8 @@ The current runner supports only a single sequential path and a small action set
 - [x] Set Variable action with literal or expression-based assignment.
 - [x] Safe expression parser for arithmetic, comparison and boolean operators; no eval or arbitrary JavaScript.
 - [x] Dynamic interpolation in text fields and logs using `{{variableName}}` or `{{expression}}`.
-- [ ] Local/global scopes, variable groups, variable watch panel and visual expression builder.
+- [x] Live variable watch panel for workflow-scoped values, updated by Set Variable, For, For Each and error handlers.
+- [ ] Local/global scopes, variable groups and visual expression builder.
 - [x] Allowlisted string, numeric, date, conversion and JSON-array helper functions in the safe expression language.
 - [ ] Advanced object/path helpers, regular expressions, XPath helpers and Spintax.
 - [ ] Regular expressions, XPath helpers and Spintax.

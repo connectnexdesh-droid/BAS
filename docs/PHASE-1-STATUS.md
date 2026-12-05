@@ -105,10 +105,11 @@
 - [x] While loops with safe expressions re-evaluated at each iteration.
 - [x] Break and Continue with innermost nested-loop semantics.
 - [x] A 10,000-iteration safety cap per loop; workflow-level timeout remains available.
-- [ ] Try / Catch / Finally and error routing.
+- [x] Try / Catch / Finally blocks with nested error routing and optional String error variables.
+- [x] Finally runs after success, caught errors, uncaught errors, and before Break / Continue exits an enclosing Try block.
 
 ## Current limitations
-- Failure handling currently supports Stop or Continue; branch-based Try/Catch/Finally and custom recovery handlers are not implemented.
+- Failure handling supports Stop or Continue, with structured Try/Catch/Finally blocks for workflow-level error recovery; custom retry/recovery policies are not implemented.
 - The workflow runner uses an ordered Scenario sequence with structured conditional and loop blocks; graph-based branching and parallel execution remain unsupported.
 - Variable scopes are currently workflow-wide; local/global scopes, groups and a watch panel are not implemented.
 - Functions, resources and multithreading are not implemented yet.
@@ -116,7 +117,7 @@
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2I — Error handling:** add structured Try / Catch / Finally blocks and error routing.
+**Phase 2I — Expression tools:** add variable watch, string/number/date helpers, and a visual expression builder.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.
@@ -159,3 +160,8 @@
 28. Test For Each with strings, numbers, booleans, empty arrays, malformed JSON, nested arrays/objects and incompatible variable types.
 29. Test While with true/false initial conditions, variable updates, Break, Continue and the 10,000-iteration cap.
 30. Test nested loops and Break / Continue inside nested If and Switch blocks; verify only the innermost loop is affected.
+31. Test Try/Catch with successful and failing actions; confirm Catch is skipped on success and receives failures.
+32. Test Try/Finally without Catch; confirm Finally runs and the original error is rethrown afterwards.
+33. Test Try/Catch/Finally, nested Try blocks, errors inside Catch and errors inside Finally; confirm correct error propagation to outer handlers.
+34. Test optional String error variables and confirm they contain the caught error message.
+35. Test Break and Continue across Try/Finally blocks; confirm each enclosing Finally runs before loop control is applied.

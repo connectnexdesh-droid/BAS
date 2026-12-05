@@ -175,7 +175,8 @@ The current runner supports only a single sequential path and a small action set
 - [x] Structured Switch / Case / Default Case / End Switch blocks with exact type-aware matching and no implicit fall-through.
 - [x] For, For Each and While loops with nested-loop support and a 10,000-iteration safety limit per loop.
 - [x] Break and Continue target the innermost active loop.
-- [ ] Try / Catch / Finally and error routing.
+- [x] Try / Catch / Finally blocks with nested error routing and optional String error variables.
+- [x] Finally runs after success, caught errors, uncaught errors, and before Break / Continue exits an enclosing Try block.
 - [x] Workflow-scoped typed variables (string, number, boolean) with initial values and validation.
 - [x] Set Variable action with literal or expression-based assignment.
 - [x] Safe expression parser for arithmetic, comparison and boolean operators; no eval or arbitrary JavaScript.

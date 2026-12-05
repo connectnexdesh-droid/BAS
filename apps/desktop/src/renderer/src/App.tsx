@@ -95,6 +95,10 @@ const actionButtons: { action: ActionType; label: string; icon: typeof Play }[] 
   { action: 'endLoop', label: 'End Loop', icon: Braces },
   { action: 'break', label: 'Break', icon: X },
   { action: 'continue', label: 'Continue', icon: ArrowRight },
+  { action: 'try', label: 'Try', icon: ShieldCheck },
+  { action: 'catch', label: 'Catch', icon: AlertCircle },
+  { action: 'finally', label: 'Finally', icon: Shield },
+  { action: 'endTry', label: 'End Try', icon: Braces },
   { action: 'log', label: 'Log', icon: Terminal }
 ];
 
@@ -1062,8 +1066,19 @@ export default function App() {
                 <label>While condition expression<textarea rows={3} spellCheck={false} placeholder="counter < 10" value={String(selected.data.config.conditionExpression ?? 'false')} onChange={(event) => updateSelected('conditionExpression', event.target.value)} /></label>
                 <div className="hint">The condition is checked before the first iteration and again at each End Loop. Update the variables used by the condition inside the loop.</div>
               </>}
-              {['else', 'endIf', 'defaultCase', 'endSwitch', 'endLoop'].includes(selected.data.action) && <div className="hint">This is a structural control-flow marker. Keep it paired with its matching If, Switch or Loop block and do not disable or run it by itself.</div>}
-              {['break', 'continue'].includes(selected.data.action) && <div className="hint">This action must be placed inside a loop. Break exits the innermost loop; Continue skips to its next iteration.</div>}
+              {selected.data.action === 'try' && <>
+                <label>Error message variable (optional)
+                  <select value={String(selected.data.config.errorVariableName ?? '')} onChange={(event) => updateSelected('errorVariableName', event.target.value)}>
+                    <option value="">Do not store error message</option>
+                    {(base.variables ?? []).filter((variable) => variable.type === 'string').map((variable) => <option key={variable.id} value={variable.name}>{variable.name}</option>)}
+                  </select>
+                </label>
+                <div className="hint">Place actions that may fail between Try and Catch. If an action fails, execution jumps to Catch. The optional String variable receives the error message.</div>
+              </>}
+              {selected.data.action === 'catch' && <div className="hint">Catch runs only when an action in the matching Try block fails. If the Try block succeeds, this section is skipped.</div>}
+              {selected.data.action === 'finally' && <div className="hint">Finally runs after the Try/Catch path, whether the Try block succeeds or fails. It also runs before Break or Continue exits a surrounding loop.</div>}
+              {['else', 'endIf', 'defaultCase', 'endSwitch', 'endLoop', 'endTry'].includes(selected.data.action) && <div className="hint">This is a structural control-flow marker. Keep it paired with its matching If, Switch, Loop or Try block and do not disable or run it by itself.</div>}
+              {['break', 'continue'].includes(selected.data.action) && <div className="hint">This action must be placed inside a loop. Break exits the innermost loop; Continue skips to its next iteration. Any enclosing Finally blocks run before control leaves the Try block.</div>}
               {selected.data.action === 'setVariable' && <>
                 <label>Variable to update
                   <select value={String(selected.data.config.variableName ?? '')} onChange={(event) => {

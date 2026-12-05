@@ -2,7 +2,7 @@ import { chromium, type Browser, type BrowserContext, type Dialog, type Page } f
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
-  ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, CONTROL_FLOW_ACTIONS, RETRYABLE_ACTIONS, TIMED_ACTIONS, createId,
+  ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, CONTROL_FLOW_ACTIONS, CONTROL_FLOW_MARKERS, MAX_LOOP_ITERATIONS, RETRYABLE_ACTIONS, TIMED_ACTIONS, createId,
   evaluateExpression, formatExpressionValue, interpolateTemplate
 } from '@bas/workflow-core';
 import type { ExpressionValue, RuntimeLog, WorkflowExecutionSettings, WorkflowNodeDefinition, WorkflowVariableDefinition } from '@bas/workflow-core';
@@ -10,9 +10,39 @@ import type { LogEmitter, ProxyLaunchOptions, RuntimeAdapter } from './types';
 import { ExecutionCancelledError, ExecutionTimeoutError } from './execution-control';
 import type { ExecutionControl } from './execution-control';
 
+type RuntimeLoopFrame = {
+  kind: 'loop';
+  loopType: 'for' | 'forEach' | 'while';
+  parentActive: boolean;
+  active: boolean;
+  startIndex: number;
+  endIndex: number;
+  iterations: number;
+  variableName: string;
+  currentValue?: number;
+  endValue?: number;
+  step?: number;
+  items?: ExpressionValue[];
+  itemIndex?: number;
+  conditionExpression?: string;
+};
 type RuntimeControlFrame =
   | { kind: 'if'; parentActive: boolean; condition: boolean; active: boolean; elseSeen: boolean }
-  | { kind: 'switch'; parentActive: boolean; switchValue: ExpressionValue; matched: boolean; defaultSeen: boolean; active: boolean };
+  | { kind: 'switch'; parentActive: boolean; switchValue: ExpressionValue; matched: boolean; defaultSeen: boolean; active: boolean }
+  | RuntimeLoopFrame;
+
+function getLoopEndIndices(nodes: WorkflowNodeDefinition[]): Map<number, number> {
+  const starts: number[] = [];
+  const ends = new Map<number, number>();
+  nodes.forEach((node, index) => {
+    if (node.action === 'for' || node.action === 'forEach' || node.action === 'while') starts.push(index);
+    if (node.action === 'endLoop') {
+      const start = starts.pop();
+      if (start !== undefined) ends.set(start, index);
+    }
+  });
+  return ends;
+}
 
 function emitLog(emit: LogEmitter, level: RuntimeLog['level'], message: string, nodeId?: string): void {
   emit({ id: createId('log'), timestamp: new Date().toISOString(), level, message, nodeId });
@@ -29,7 +59,7 @@ function number(node: WorkflowNodeDefinition, key: string, fallback: number): nu
 function resolveNodeConfig(node: WorkflowNodeDefinition, scope: Record<string, ExpressionValue>): WorkflowNodeDefinition {
   const config = Object.fromEntries(Object.entries(node.data.config).map(([key, value]) => [
     key,
-    typeof value === 'string' && key !== 'expression' ? interpolateTemplate(value, scope) : value
+    typeof value === 'string' && !key.toLowerCase().endsWith('expression') ? interpolateTemplate(value, scope) : value
   ])) as WorkflowNodeDefinition['data']['config'];
   return {
     ...node,
@@ -137,6 +167,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
     const variablesByName = new Map(variableDefinitions.map((variable) => [variable.name, variable]));
     for (const variable of variableDefinitions) variableValues[variable.name] = variable.initialValue;
     const controlFrames: RuntimeControlFrame[] = [];
+    const loopEndIndices = getLoopEndIndices(nodes);
     const branchIsActive = (): boolean => controlFrames.every((frame) => frame.active);
     const unsubscribeTimeout = control.onTimeout(() => {
       if (context) void context.close().catch(() => undefined);
@@ -200,21 +231,27 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
         registerTab('tab' + nextTabNumber++, tabPage);
       });
 
-      for (const workflowNode of nodes) {
+      let nodeIndex = 0;
+      while (nodeIndex < nodes.length) {
+        const workflowNode = nodes[nodeIndex];
+        if (!workflowNode) break;
         let node = workflowNode;
+        let nextNodeIndex = nodeIndex + 1;
         await control.checkpoint();
         if (node.data.config.enabled === false) {
           emitLog(emit, 'info', 'Skipped disabled action: ' + node.data.label, node.id);
           executedNodes += 1;
           control.markStepCompleted();
           await control.checkpoint();
+          nodeIndex = nextNodeIndex;
           continue;
         }
-        if (!CONTROL_FLOW_ACTIONS.includes(node.action) && !branchIsActive()) {
+        if (!CONTROL_FLOW_MARKERS.includes(node.action) && !branchIsActive()) {
           emitLog(emit, 'info', 'Skipped inactive branch action: ' + node.data.label, node.id);
           executedNodes += 1;
           control.markStepCompleted();
           await control.checkpoint();
+          nodeIndex = nextNodeIndex;
           continue;
         }
         const timeoutMs = number(node, 'timeoutMs', ACTION_TIMEOUT_DEFAULT_MS);
@@ -292,6 +329,150 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             if (!frame || frame.kind !== 'switch') throw new Error('End Switch marker does not match an open Switch block.');
             controlFrames.pop();
             emitLog(emit, 'info', 'Switch block completed.', node.id);
+            break;
+          }
+          case 'for': {
+            const parentActive = branchIsActive();
+            const variableName = text(node, 'variableName').trim();
+            const variable = variablesByName.get(variableName);
+            const endIndex = loopEndIndices.get(nodeIndex);
+            if (!endIndex) throw new Error('For Loop is missing its End Loop marker.');
+            if (!variable || variable.type !== 'number') throw new Error('For Loop requires a declared Number variable.');
+            const startValue = parentActive ? evaluateExpression(text(node, 'startExpression'), variableValues) : 0;
+            const endValue = parentActive ? evaluateExpression(text(node, 'endExpression'), variableValues) : 0;
+            const stepValue = parentActive ? evaluateExpression(text(node, 'stepExpression', '1'), variableValues) : 1;
+            if (typeof startValue !== 'number' || !Number.isFinite(startValue)
+              || typeof endValue !== 'number' || !Number.isFinite(endValue)
+              || typeof stepValue !== 'number' || !Number.isFinite(stepValue) || stepValue === 0) {
+              throw new Error('For Loop start, end and step expressions must produce finite numbers; step cannot be zero.');
+            }
+            const hasFirstIteration = parentActive && (stepValue > 0 ? startValue <= endValue : startValue >= endValue);
+            const frame: RuntimeLoopFrame = {
+              kind: 'loop', loopType: 'for', parentActive, active: hasFirstIteration,
+              startIndex: nodeIndex, endIndex, iterations: hasFirstIteration ? 1 : 0,
+              variableName, currentValue: startValue, endValue, step: stepValue
+            };
+            controlFrames.push(frame);
+            if (hasFirstIteration) variableValues[variableName] = startValue;
+            emitLog(emit, 'info', hasFirstIteration ? 'Entering For Loop at ' + startValue + '.' : 'For Loop has no iterations.', node.id);
+            break;
+          }
+          case 'forEach': {
+            const parentActive = branchIsActive();
+            const variableName = text(node, 'variableName').trim();
+            const variable = variablesByName.get(variableName);
+            const endIndex = loopEndIndices.get(nodeIndex);
+            if (!endIndex) throw new Error('For Each Loop is missing its End Loop marker.');
+            if (!variable) throw new Error('For Each Loop requires a declared workflow variable.');
+            let items: ExpressionValue[] = [];
+            if (parentActive) {
+              const rawItems = evaluateExpression(text(node, 'itemsExpression'), variableValues);
+              if (typeof rawItems !== 'string') throw new Error('For Each items expression must return JSON array text.');
+              let parsed: unknown;
+              try { parsed = JSON.parse(rawItems); } catch { throw new Error('For Each items expression must return valid JSON array text.'); }
+              if (!Array.isArray(parsed) || parsed.length > MAX_LOOP_ITERATIONS
+                || parsed.some((item) => item !== null && !['string', 'number', 'boolean'].includes(typeof item))) {
+                throw new Error('For Each accepts a JSON array of up to ' + MAX_LOOP_ITERATIONS + ' primitive values.');
+              }
+              items = parsed as ExpressionValue[];
+              for (const item of items) coerceVariableValue(item, variable);
+            }
+            const hasFirstIteration = parentActive && items.length > 0;
+            const frame: RuntimeLoopFrame = {
+              kind: 'loop', loopType: 'forEach', parentActive, active: hasFirstIteration,
+              startIndex: nodeIndex, endIndex, iterations: hasFirstIteration ? 1 : 0,
+              variableName, items, itemIndex: 0
+            };
+            controlFrames.push(frame);
+            if (hasFirstIteration) variableValues[variableName] = coerceVariableValue(items[0] ?? null, variable);
+            emitLog(emit, 'info', hasFirstIteration ? 'Entering For Each Loop with ' + items.length + ' item(s).' : 'For Each Loop has no items.', node.id);
+            break;
+          }
+          case 'while': {
+            const parentActive = branchIsActive();
+            const endIndex = loopEndIndices.get(nodeIndex);
+            if (!endIndex) throw new Error('While Loop is missing its End Loop marker.');
+            const conditionExpression = text(node, 'conditionExpression');
+            const condition = parentActive ? Boolean(evaluateExpression(conditionExpression, variableValues)) : false;
+            const frame: RuntimeLoopFrame = {
+              kind: 'loop', loopType: 'while', parentActive, active: condition,
+              startIndex: nodeIndex, endIndex, iterations: condition ? 1 : 0,
+              variableName: '', conditionExpression
+            };
+            controlFrames.push(frame);
+            emitLog(emit, 'info', condition ? 'Entering While Loop.' : 'While Loop condition is false; skipping its body.', node.id);
+            break;
+          }
+          case 'endLoop': {
+            const frame = controlFrames[controlFrames.length - 1];
+            if (!frame || frame.kind !== 'loop') throw new Error('End Loop marker does not match an open loop.');
+            if (!frame.parentActive || !frame.active) {
+              controlFrames.pop();
+              emitLog(emit, 'info', 'Loop completed without an active iteration.', node.id);
+              break;
+            }
+            if (frame.iterations >= MAX_LOOP_ITERATIONS) {
+              throw new Error('Loop exceeded the safety limit of ' + MAX_LOOP_ITERATIONS + ' iterations.');
+            }
+            if (frame.loopType === 'for') {
+              const currentValue = variableValues[frame.variableName];
+              if (typeof currentValue !== 'number' || frame.endValue === undefined || frame.step === undefined) {
+                throw new Error('For Loop counter variable must remain numeric.');
+              }
+              const nextValue = currentValue + frame.step;
+              const hasNext = frame.step > 0 ? nextValue <= frame.endValue : nextValue >= frame.endValue;
+              if (hasNext) {
+                frame.iterations += 1;
+                frame.currentValue = nextValue;
+                variableValues[frame.variableName] = nextValue;
+                nextNodeIndex = frame.startIndex + 1;
+              } else {
+                controlFrames.pop();
+                emitLog(emit, 'info', 'For Loop completed after ' + frame.iterations + ' iteration(s).', node.id);
+              }
+            } else if (frame.loopType === 'forEach') {
+              const nextItemIndex = (frame.itemIndex ?? 0) + 1;
+              if (frame.items && nextItemIndex < frame.items.length) {
+                frame.itemIndex = nextItemIndex;
+                frame.iterations += 1;
+                const variable = variablesByName.get(frame.variableName);
+                if (!variable) throw new Error('For Each target variable no longer exists.');
+                variableValues[frame.variableName] = coerceVariableValue(frame.items[nextItemIndex] ?? null, variable);
+                nextNodeIndex = frame.startIndex + 1;
+              } else {
+                controlFrames.pop();
+                emitLog(emit, 'info', 'For Each Loop completed after ' + frame.iterations + ' iteration(s).', node.id);
+              }
+            } else {
+              const condition = Boolean(evaluateExpression(frame.conditionExpression ?? 'false', variableValues));
+              if (condition) {
+                frame.iterations += 1;
+                nextNodeIndex = frame.startIndex + 1;
+              } else {
+                controlFrames.pop();
+                emitLog(emit, 'info', 'While Loop completed after ' + frame.iterations + ' iteration(s).', node.id);
+              }
+            }
+            break;
+          }
+          case 'break':
+          case 'continue': {
+            let loopFrameIndex = -1;
+            for (let index = controlFrames.length - 1; index >= 0; index -= 1) {
+              if (controlFrames[index]?.kind === 'loop') { loopFrameIndex = index; break; }
+            }
+            if (loopFrameIndex < 0) throw new Error(node.action === 'break' ? 'Break must run inside a loop.' : 'Continue must run inside a loop.');
+            const frame = controlFrames[loopFrameIndex];
+            if (!frame || frame.kind !== 'loop') throw new Error('Loop control frame is unavailable.');
+            if (node.action === 'break') {
+              controlFrames.splice(loopFrameIndex);
+              nextNodeIndex = frame.endIndex + 1;
+              emitLog(emit, 'info', 'Breaking out of the current loop.', node.id);
+            } else {
+              controlFrames.splice(loopFrameIndex + 1);
+              nextNodeIndex = frame.endIndex;
+              emitLog(emit, 'info', 'Continuing with the next loop iteration.', node.id);
+            }
             break;
           }
           case 'start':
@@ -794,6 +975,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
         executedNodes += 1;
         control.markStepCompleted();
         await control.checkpoint();
+        nodeIndex = nextNodeIndex;
       }
       emitLog(emit, 'success', 'Workflow completed. ' + executedNodes + ' node(s) executed.');
       return { executedNodes, failedNodes, screenshotPaths };

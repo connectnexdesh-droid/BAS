@@ -3,7 +3,7 @@ import { ReactFlow,
   addEdge, Background, BackgroundVariant, Controls, MiniMap, MarkerType,
   useEdgesState, useNodesState, type Connection, type Edge, type Node
 } from '@xyflow/react';
-import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, Eye, Upload, Download, MousePointer2, MousePointerClick, Hand, Eraser, Keyboard, Move, ArrowDownUp, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, ArrowLeft, ArrowRight, RefreshCw, PanelTopClose, ChevronUp, ChevronDown, ChevronRight, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2, Bookmark, Search, Braces } from 'lucide-react';
+import { Play, Pause, StepForward, Save, FolderOpen, Workflow, Globe, Eye, Upload, Download, MousePointer2, MousePointerClick, Hand, Eraser, Keyboard, Move, ArrowDownUp, Type, Timer, Camera, Terminal, Cloud, CheckCircle2, AlertCircle, X, CircleDot, Square, ListChecks, Plus, ArrowLeftRight, ArrowLeft, ArrowRight, RefreshCw, PanelTopClose, ChevronUp, ChevronDown, ChevronRight, CopyPlus, ClipboardCopy, ClipboardPaste, Trash2, Bookmark, Search, Braces, ShieldCheck, Shield } from 'lucide-react';
 import {
   ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, ACTION_TIMEOUT_MAX_MS, ACTION_TIMEOUT_MIN_MS,
   CONTROL_FLOW_ACTIONS, CONTROL_FLOW_MARKERS, RETRYABLE_ACTIONS, TIMED_ACTIONS, WORKFLOW_TIMEOUT_MAX_MS,

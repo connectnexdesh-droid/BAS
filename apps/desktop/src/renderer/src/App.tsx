@@ -1124,6 +1124,8 @@ export default function App() {
                     <select value={conditionBuilderSelectedVariable?.name ?? ''} onChange={(event) => {
                       setConditionBuilderVariable(event.target.value);
                       setConditionBuilderOperator('==');
+                      const nextVariable = (base.variables ?? []).find((variable) => variable.name === event.target.value);
+                      if (nextVariable) setConditionBuilderValue(String(nextVariable.initialValue));
                     }}>
                       {(base.variables ?? []).map((variable) => <option key={variable.id} value={variable.name}>{variable.name} · {variable.type}</option>)}
                     </select>

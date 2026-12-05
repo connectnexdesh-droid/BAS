@@ -238,3 +238,11 @@ footer span:first-child { color: #66cba6; }
 .variable-watch-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:7px 9px; border:1px solid #263a55; border-radius:5px; background:#101b2d; }
 .variable-watch-row span { min-width:0; overflow:hidden; color:#aebed4; font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
 .variable-watch-row code { max-width:65%; overflow:hidden; color:#d5e6ff; font-size:9px; text-align:right; text-overflow:ellipsis; white-space:nowrap; }
+
+
+.console-variable-watch { display:flex; flex-direction:column; gap:6px; padding:8px 12px; border-bottom:1px solid #243650; background:#0e192a; }
+.console-variable-title { color:#7898c1; font-size:8px; font-weight:800; letter-spacing:.09em; }
+.console-variable-list { display:flex; gap:7px; overflow-x:auto; padding-bottom:2px; }
+.console-variable-item { display:flex; align-items:center; gap:8px; flex:0 0 auto; max-width:260px; padding:5px 8px; border:1px solid #293f5d; border-radius:5px; background:#142239; }
+.console-variable-item span { color:#9fb3ce; font-size:8px; }
+.console-variable-item code { max-width:170px; overflow:hidden; color:#d9e7fa; font-size:8px; text-overflow:ellipsis; white-space:nowrap; }

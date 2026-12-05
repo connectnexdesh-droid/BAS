@@ -1030,16 +1030,6 @@ export default function App() {
                 </div>
               ))}
               {(base.variables ?? []).length === 0 && <div className="field-hint">No variables created yet.</div>}
-              <div className="properties-section-title">VARIABLE WATCH</div>
-              <div className="hint">Live workflow values update during execution and remain visible after the run completes.</div>
-              {(base.variables ?? []).map((variable) => {
-                const hasRuntimeValue = Object.prototype.hasOwnProperty.call(runtimeVariables, variable.name);
-                const value = hasRuntimeValue ? runtimeVariables[variable.name] : variable.initialValue;
-                return <div className="variable-watch-row" key={'watch-' + variable.id}>
-                  <span>{variable.name}</span><code>{value === null ? 'null' : String(value)}</code>
-                </div>;
-              })}
-              {(base.variables ?? []).length === 0 && <div className="field-hint">Add a workflow variable to watch its runtime value.</div>}
             </div>
           ) : (
             <div className="properties">
@@ -1336,6 +1326,18 @@ export default function App() {
 
         <section className="console">
           <div className="panel-title">EXECUTION LOGS <button onClick={() => setLogs([])}>Clear</button>{paused ? <span className="live">Ⅱ PAUSED</span> : running && <span className="live">● RUNNING</span>}</div>
+          {(base.variables ?? []).length > 0 && <div className="console-variable-watch">
+            <span className="console-variable-title">VARIABLE WATCH</span>
+            <div className="console-variable-list">
+              {(base.variables ?? []).map((variable) => {
+                const hasRuntimeValue = Object.prototype.hasOwnProperty.call(runtimeVariables, variable.name);
+                const value = hasRuntimeValue ? runtimeVariables[variable.name] : variable.initialValue;
+                return <div className="console-variable-item" key={'console-watch-' + variable.id}>
+                  <span>{variable.name}</span><code>{value === null ? 'null' : String(value)}</code>
+                </div>;
+              })}
+            </div>
+          </div>}
           <div className="log-list">
             {logs.length === 0 ? <div className="empty">Run your workflow to see browser execution output.</div> : logs.map((entry) => (
               <div className={'log ' + entry.level} key={entry.id}>

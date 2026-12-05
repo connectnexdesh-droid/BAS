@@ -182,7 +182,8 @@ The current runner supports only a single sequential path and a small action set
 - [x] Safe expression parser for arithmetic, comparison and boolean operators; no eval or arbitrary JavaScript.
 - [x] Dynamic interpolation in text fields and logs using `{{variableName}}` or `{{expression}}`.
 - [x] Live variable watch panel for workflow-scoped values, updated by Set Variable, For, For Each and error handlers.
-- [ ] Local/global scopes, variable groups and visual expression builder.
+- [x] Visual condition builder for If and While blocks, with typed variable values and AND / OR composition.
+- [ ] General expression builder, local/global scopes and variable groups.
 - [x] Allowlisted string, numeric, date, conversion and JSON-array helper functions in the safe expression language.
 - [ ] Advanced object/path helpers, regular expressions, XPath helpers and Spintax.
 - [ ] Regular expressions, XPath helpers and Spintax.

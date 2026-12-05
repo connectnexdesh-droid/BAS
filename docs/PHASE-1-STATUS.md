@@ -98,7 +98,8 @@
 - [x] Dynamic `{{expression}}` interpolation in action text fields, labels and logs.
 - [x] Preserve compatibility with older workflow JSON files that do not contain a variables array.
 - [x] Live variable watch panel for workflow-scoped values, updated by Set Variable, For, For Each and error handlers.
-- [ ] Visual expression builder and additional variable scopes/groups.
+- [x] Visual condition builder for If and While blocks, with typed comparisons and AND / OR composition.
+- [ ] General expression builder and additional variable scopes/groups.
 - [x] Built-in safe expression helpers for text, numeric calculations, date handling, conversions and JSON arrays.
 - [x] Structured nested If / Else / End If blocks with expression-based conditions.
 - [x] Structured Switch / Case / Default Case / End Switch blocks with exact type-aware matching and no implicit fall-through.
@@ -119,7 +120,7 @@
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2I — Expression tools:** add a live variable watch panel and visual expression builder.
+**Phase 2I — Expression tools:** extend the condition builder to general expressions and add local/global variable scopes and groups.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.
@@ -170,3 +171,4 @@
 36. Test safe expression helpers for string casing, trim, substring, replace, numeric rounding/clamping, date arithmetic/formatting and JSON array split/join/item/contains.
 37. Confirm unknown functions, invalid argument counts/types, invalid dates, malformed JSON and oversized helper results fail with clear errors; confirm arbitrary JavaScript and property access remain rejected.
 38. Run workflows that update variables through Set Variable, For, For Each and Try/Catch; confirm the live watch panel updates values and retains the final values after completion.
+39. Build If and While conditions using String, Number and Boolean variables; combine multiple comparisons with AND / OR and confirm the generated expressions validate.

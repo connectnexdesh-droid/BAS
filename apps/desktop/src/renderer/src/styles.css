@@ -246,3 +246,11 @@ footer span:first-child { color: #66cba6; }
 .console-variable-item { display:flex; align-items:center; gap:8px; flex:0 0 auto; max-width:260px; padding:5px 8px; border:1px solid #293f5d; border-radius:5px; background:#142239; }
 .console-variable-item span { color:#9fb3ce; font-size:8px; }
 .console-variable-item code { max-width:170px; overflow:hidden; color:#d9e7fa; font-size:8px; text-overflow:ellipsis; white-space:nowrap; }
+
+
+/* Visual condition builder */
+.condition-builder { display:flex; flex-direction:column; gap:9px; padding:10px; border:1px solid #385477; border-radius:6px; background:#14243a; }
+.condition-builder-title { color:#a8c6ee; font-size:8px; font-weight:800; letter-spacing:.09em; }
+.condition-builder-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.condition-builder label { display:flex; flex-direction:column; gap:5px; color:#9fb2cb; font-size:9px; }
+.condition-builder .variable-add { align-self:end; min-height:31px; }

@@ -26,6 +26,10 @@ function fromWorkflow(nodes: WorkflowNodeDefinition[]): CanvasNode[] {
   }));
 }
 
+function quoteExpressionString(value: string): string {
+  return "'" + value.replace(/\\\\/g, '\\\\\\\\').replace(/'/g, "\\\\'").replace(/\\r/g, '\\\\r').replace(/\\n/g, '\\\\n').replace(/\\t/g, '\\\\t') + "'";
+}
+
 function cloneCanvasNode(source: CanvasNode): CanvasNode {
   return {
     ...source,
@@ -116,6 +120,10 @@ export default function App() {
   selectedIdRef.current = selectedId;
   const [logs, setLogs] = useState<RuntimeLog[]>([]);
   const [runtimeVariables, setRuntimeVariables] = useState<Record<string, string | number | boolean | null>>({});
+  const [conditionBuilderVariable, setConditionBuilderVariable] = useState('');
+  const [conditionBuilderOperator, setConditionBuilderOperator] = useState('==');
+  const [conditionBuilderValue, setConditionBuilderValue] = useState('true');
+  const [conditionBuilderJoin, setConditionBuilderJoin] = useState('&&');
   const [target, setTarget] = useState<ExecutionTarget>('local');
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState('Ready to build');
@@ -133,6 +141,7 @@ export default function App() {
 
 
   const selected = nodes.find((node) => node.id === selectedId);
+  const conditionBuilderSelectedVariable = (base.variables ?? []).find((variable) => variable.name === conditionBuilderVariable) ?? (base.variables ?? [])[0];
   const nodeTypes = useMemo(() => ({}), []);
 
   useEffect(() => window.bas.automation.onLog((entry) => {
@@ -482,6 +491,27 @@ export default function App() {
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Could not open the file picker.');
     }
+  };
+
+  const appendConditionFromBuilder = () => {
+    if (!selected || !conditionBuilderSelectedVariable) return;
+    const variable = conditionBuilderSelectedVariable;
+    let literal: string;
+    if (variable.type === 'string') literal = quoteExpressionString(conditionBuilderValue);
+    else if (variable.type === 'boolean') literal = conditionBuilderValue === 'false' ? 'false' : 'true';
+    else {
+      if (!conditionBuilderValue.trim() || !Number.isFinite(Number(conditionBuilderValue))) {
+        setStatus('Enter a valid finite number for the condition.');
+        return;
+      }
+      literal = String(Number(conditionBuilderValue));
+    }
+    const expressionKey = selected.data.action === 'if' ? 'expression' : 'conditionExpression';
+    const condition = variable.name + ' ' + conditionBuilderOperator + ' ' + literal;
+    const existing = String(selected.data.config[expressionKey] ?? '').trim();
+    const baseExpression = existing === 'true' || existing === 'false' ? '' : existing;
+    updateSelected(expressionKey, baseExpression ? '(' + baseExpression + ') ' + conditionBuilderJoin + ' (' + condition + ')' : condition);
+    setStatus('Condition added to the expression.');
   };
 
   const updateWorkflowExecution = (key: 'timeoutMs' | 'failureMode', value: number | string) => {
@@ -1087,6 +1117,39 @@ export default function App() {
               {selected.data.action === 'finally' && <div className="hint">Finally runs after the Try/Catch path, whether the Try block succeeds or fails. It also runs before Break or Continue exits a surrounding loop.</div>}
               {['else', 'endIf', 'defaultCase', 'endSwitch', 'endLoop', 'endTry'].includes(selected.data.action) && <div className="hint">This is a structural control-flow marker. Keep it paired with its matching If, Switch, Loop or Try block and do not disable or run it by itself.</div>}
               {['break', 'continue'].includes(selected.data.action) && <div className="hint">This action must be placed inside a loop. Break exits the innermost loop; Continue skips to its next iteration. Any enclosing Finally blocks run before control leaves the Try block.</div>}
+              {['if', 'while'].includes(selected.data.action) && <div className="condition-builder">
+                <div className="condition-builder-title">VISUAL CONDITION BUILDER</div>
+                {(base.variables ?? []).length > 0 ? <>
+                  <label>Variable
+                    <select value={conditionBuilderSelectedVariable?.name ?? ''} onChange={(event) => {
+                      setConditionBuilderVariable(event.target.value);
+                      setConditionBuilderOperator('==');
+                    }}>
+                      {(base.variables ?? []).map((variable) => <option key={variable.id} value={variable.name}>{variable.name} · {variable.type}</option>)}
+                    </select>
+                  </label>
+                  <div className="condition-builder-row">
+                    <label>Operator
+                      <select value={conditionBuilderOperator} onChange={(event) => setConditionBuilderOperator(event.target.value)}>
+                        <option value="==">equals</option><option value="!=">does not equal</option>
+                        {conditionBuilderSelectedVariable?.type !== 'boolean' && <><option value=">">greater than</option><option value=">=">greater or equal</option><option value="<">less than</option><option value="<=">less or equal</option></>}
+                      </select>
+                    </label>
+                    <label>Value
+                      {conditionBuilderSelectedVariable?.type === 'boolean'
+                        ? <select value={conditionBuilderValue === 'false' ? 'false' : 'true'} onChange={(event) => setConditionBuilderValue(event.target.value)}><option value="true">True</option><option value="false">False</option></select>
+                        : <input type={conditionBuilderSelectedVariable?.type === 'number' ? 'number' : 'text'} step={conditionBuilderSelectedVariable?.type === 'number' ? 'any' : undefined} value={conditionBuilderValue} onChange={(event) => setConditionBuilderValue(event.target.value)} />}
+                    </label>
+                  </div>
+                  <div className="condition-builder-row">
+                    <label>Combine with
+                      <select value={conditionBuilderJoin} onChange={(event) => setConditionBuilderJoin(event.target.value)}><option value="&&">AND</option><option value="||">OR</option></select>
+                    </label>
+                    <button type="button" className="variable-add" onClick={appendConditionFromBuilder}>Add condition</button>
+                  </div>
+                </> : <div className="hint">Create a workflow variable before building a condition. <button type="button" className="inline-add-variable" onClick={addWorkflowVariable}><Plus size={12} /> Add variable</button></div>}
+                <div className="hint">Builds a safe comparison using a workflow variable. You can combine multiple conditions with AND or OR.</div>
+              </div>}
               {['if', 'switch', 'case', 'setVariable', 'for', 'forEach', 'while'].includes(selected.data.action) && <details className="expression-functions">
                 <summary>Built-in expression helpers ({EXPRESSION_FUNCTIONS.length})</summary>
                 <div className="expression-function-list">

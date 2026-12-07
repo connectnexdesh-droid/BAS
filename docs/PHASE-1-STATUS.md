@@ -99,7 +99,8 @@
 - [x] Preserve compatibility with older workflow JSON files that do not contain a variables array.
 - [x] Live variable watch panel for workflow-scoped values, updated by Set Variable, For, For Each and error handlers.
 - [x] Visual condition builder for If and While blocks, with typed comparisons and AND / OR composition.
-- [ ] General expression builder and additional variable scopes/groups.
+- [x] General visual expression builder for variables, typed literals, operators and allowlisted functions across conditions, loops and Set Variable expressions.
+- [ ] Local/global variable scopes and groups.
 - [x] Built-in safe expression helpers for text, numeric calculations, date handling, conversions and JSON arrays.
 - [x] Structured nested If / Else / End If blocks with expression-based conditions.
 - [x] Structured Switch / Case / Default Case / End Switch blocks with exact type-aware matching and no implicit fall-through.
@@ -114,13 +115,13 @@
 ## Current limitations
 - Failure handling supports Stop or Continue, with structured Try/Catch/Finally blocks for workflow-level error recovery; custom retry/recovery policies are not implemented.
 - The workflow runner uses an ordered Scenario sequence with structured conditional and loop blocks; graph-based branching and parallel execution remain unsupported.
-- Variable scopes are currently workflow-wide; local/global scopes, groups and a watch panel are not implemented.
+- Variable scopes are currently workflow-wide; local/global scopes and variable groups are not implemented. The live variable watch panel is available.
 - Functions, resources and multithreading are not implemented yet.
 - The cloud runtime is a not-configured adapter.
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2I — Expression tools:** extend the condition builder to general expressions and add local/global variable scopes and groups.
+**Phase 2I — Variable scopes:** add local/global variable scopes and variable groups while preserving compatibility with existing workflow-wide variables.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.
@@ -172,3 +173,4 @@
 37. Confirm unknown functions, invalid argument counts/types, invalid dates, malformed JSON and oversized helper results fail with clear errors; confirm arbitrary JavaScript and property access remain rejected.
 38. Run workflows that update variables through Set Variable, For, For Each and Try/Catch; confirm the live watch panel updates values and retains the final values after completion.
 39. Build If and While conditions using String, Number and Boolean variables; combine multiple comparisons with AND / OR and confirm the generated expressions validate.
+40. Use the visual expression builder in Switch, Case, For, For Each, While and Set Variable; insert typed literals, operators, variables and each built-in helper template, then run the workflow and confirm results.

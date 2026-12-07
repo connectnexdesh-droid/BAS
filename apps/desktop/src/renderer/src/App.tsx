@@ -27,7 +27,54 @@ function fromWorkflow(nodes: WorkflowNodeDefinition[]): CanvasNode[] {
 }
 
 function quoteExpressionString(value: string): string {
-  return "'" + value.replace(/\\\\/g, '\\\\\\\\').replace(/'/g, "\\\\'").replace(/\\r/g, '\\\\r').replace(/\\n/g, '\\\\n').replace(/\\t/g, '\\\\t') + "'";
+  return "'" + value
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n')
+    .replace(/\t/g, '\\t') + "'";
+}
+
+function expressionFunctionTemplate(name: string): string {
+  const templates: Record<string, string> = {
+    upper: "upper('text')",
+    lower: "lower('text')",
+    trim: "trim(' text ')",
+    len: "len('text')",
+    contains: "contains('text', 'x')",
+    startsWith: "startsWith('text', 't')",
+    endsWith: "endsWith('text', 't')",
+    replace: "replace('text', 'x', 'y')",
+    substring: "substring('text', 0, 1)",
+    concat: "concat('text', 'more')",
+    split: "split('a,b', ',')",
+    join: "join('[\"a\",\"b\"]', ',')",
+    jsonLength: "jsonLength('[]')",
+    jsonItem: "jsonItem('[\"a\"]', 0)",
+    jsonContains: "jsonContains('[\"a\"]', 'a')",
+    jsonStringify: "jsonStringify('text')",
+    toString: "toString(0)",
+    toNumber: "toNumber('0')",
+    toBoolean: "toBoolean('true')",
+    isEmpty: "isEmpty('')",
+    abs: "abs(-1)",
+    round: "round(1.234, 2)",
+    floor: "floor(1.8)",
+    ceil: "ceil(1.2)",
+    sqrt: "sqrt(4)",
+    pow: "pow(2, 3)",
+    min: "min(1, 2)",
+    max: "max(1, 2)",
+    sum: "sum(1, 2)",
+    clamp: "clamp(5, 0, 10)",
+    now: "now()",
+    isValidDate: "isValidDate('2026-01-01')",
+    dateAdd: "dateAdd('2026-01-01', 1, 'days')",
+    dateDiff: "dateDiff('2026-01-01', '2026-01-02', 'days')",
+    datePart: "datePart('2026-01-01', 'year')",
+    formatDate: "formatDate('2026-01-01', 'YYYY-MM-DD')"
+  };
+  return templates[name] ?? name + '()';
 }
 
 function cloneCanvasNode(source: CanvasNode): CanvasNode {
@@ -124,6 +171,10 @@ export default function App() {
   const [conditionBuilderOperator, setConditionBuilderOperator] = useState('==');
   const [conditionBuilderValue, setConditionBuilderValue] = useState('true');
   const [conditionBuilderJoin, setConditionBuilderJoin] = useState('&&');
+  const [expressionBuilderVariable, setExpressionBuilderVariable] = useState('');
+  const [expressionBuilderFunction, setExpressionBuilderFunction] = useState('upper');
+  const [expressionBuilderLiteralType, setExpressionBuilderLiteralType] = useState<'string' | 'number' | 'boolean' | 'null'>('string');
+  const [expressionBuilderLiteral, setExpressionBuilderLiteral] = useState('text');
   const [target, setTarget] = useState<ExecutionTarget>('local');
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState('Ready to build');
@@ -142,6 +193,8 @@ export default function App() {
 
   const selected = nodes.find((node) => node.id === selectedId);
   const conditionBuilderSelectedVariable = (base.variables ?? []).find((variable) => variable.name === conditionBuilderVariable) ?? (base.variables ?? [])[0];
+  const expressionBuilderSelectedVariable = (base.variables ?? []).find((variable) => variable.name === expressionBuilderVariable) ?? (base.variables ?? [])[0];
+  const expressionBuilderSelectedFunction = EXPRESSION_FUNCTIONS.find((helper) => helper.name === expressionBuilderFunction) ?? EXPRESSION_FUNCTIONS[0];
   const nodeTypes = useMemo(() => ({}), []);
 
   useEffect(() => window.bas.automation.onLog((entry) => {
@@ -513,6 +566,101 @@ export default function App() {
     updateSelected(expressionKey, baseExpression ? '(' + baseExpression + ') ' + conditionBuilderJoin + ' (' + condition + ')' : condition);
     setStatus('Condition added to the expression.');
   };
+
+  const appendExpressionToken = (expressionKey: string, token: string, kind: 'value' | 'operator' | 'open' | 'close' | 'comma' = 'value') => {
+    if (!selected) return;
+    const existing = String(selected.data.config[expressionKey] ?? '').trimEnd();
+    if (kind === 'open') {
+      const separator = existing && /[A-Za-z0-9_)]$/.test(existing) ? '' : existing ? ' ' : '';
+      updateSelected(expressionKey, existing + separator + '(');
+      return;
+    }
+    if (kind === 'close') {
+      updateSelected(expressionKey, existing + ')');
+      return;
+    }
+    if (kind === 'comma') {
+      updateSelected(expressionKey, existing + ', ');
+      return;
+    }
+    if (kind === 'operator') {
+      const separator = existing && !/[([{,]$/.test(existing) ? ' ' : '';
+      updateSelected(expressionKey, existing + separator + token + ' ');
+      return;
+    }
+    const separator = existing && !/[([{,]$/.test(existing) ? ' ' : '';
+    updateSelected(expressionKey, existing + separator + token);
+  };
+
+  const insertExpressionLiteral = (expressionKey: string) => {
+    let literal: string;
+    if (expressionBuilderLiteralType === 'string') literal = quoteExpressionString(expressionBuilderLiteral);
+    else if (expressionBuilderLiteralType === 'number') {
+      const numberValue = Number(expressionBuilderLiteral);
+      if (!expressionBuilderLiteral.trim() || !Number.isFinite(numberValue)) {
+        setStatus('Enter a valid finite number before inserting the literal.');
+        return;
+      }
+      literal = String(numberValue);
+    } else if (expressionBuilderLiteralType === 'boolean') {
+      literal = expressionBuilderLiteral === 'false' ? 'false' : 'true';
+    } else literal = 'null';
+    appendExpressionToken(expressionKey, literal);
+    setStatus('Literal added to the expression.');
+  };
+
+  const renderExpressionBuilder = (expressionKey: string) => (
+    <details className="expression-builder">
+      <summary>Visual expression builder</summary>
+      <div className="expression-builder-content">
+        <div className="expression-builder-row">
+          <label>Workflow variable
+            <select disabled={running || !expressionBuilderSelectedVariable} value={expressionBuilderSelectedVariable?.name ?? ''} onChange={(event) => setExpressionBuilderVariable(event.target.value)}>
+              {(base.variables ?? []).map((variable) => <option key={variable.id} value={variable.name}>{variable.name} · {variable.type}</option>)}
+            </select>
+          </label>
+          <button type="button" className="expression-insert-button" disabled={running || !expressionBuilderSelectedVariable} onClick={() => expressionBuilderSelectedVariable && appendExpressionToken(expressionKey, expressionBuilderSelectedVariable.name)}>Insert variable</button>
+        </div>
+        <div className="expression-builder-row">
+          <label>Built-in function
+            <select disabled={running} value={expressionBuilderSelectedFunction?.name ?? ''} onChange={(event) => setExpressionBuilderFunction(event.target.value)}>
+              {['String', 'Number', 'Date', 'Array / JSON', 'Conversion'].map((category) => (
+                <optgroup key={category} label={category}>
+                  {EXPRESSION_FUNCTIONS.filter((helper) => helper.category === category).map((helper) => <option key={helper.name} value={helper.name}>{helper.signature}</option>)}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          <button type="button" className="expression-insert-button" disabled={running || !expressionBuilderSelectedFunction} onClick={() => expressionBuilderSelectedFunction && appendExpressionToken(expressionKey, expressionFunctionTemplate(expressionBuilderSelectedFunction.name))}>Insert function</button>
+        </div>
+        <div className="expression-builder-row">
+          <label>Literal type
+            <select disabled={running} value={expressionBuilderLiteralType} onChange={(event) => setExpressionBuilderLiteralType(event.target.value as 'string' | 'number' | 'boolean' | 'null')}>
+              <option value="string">String</option><option value="number">Number</option><option value="boolean">Boolean</option><option value="null">Null</option>
+            </select>
+          </label>
+          {expressionBuilderLiteralType === 'boolean'
+            ? <label>Literal value<select disabled={running} value={expressionBuilderLiteral === 'false' ? 'false' : 'true'} onChange={(event) => setExpressionBuilderLiteral(event.target.value)}><option value="true">True</option><option value="false">False</option></select></label>
+            : expressionBuilderLiteralType !== 'null'
+              ? <label>Literal value<input disabled={running} type={expressionBuilderLiteralType === 'number' ? 'number' : 'text'} step={expressionBuilderLiteralType === 'number' ? 'any' : undefined} value={expressionBuilderLiteral} onChange={(event) => setExpressionBuilderLiteral(event.target.value)} /></label>
+              : <div className="expression-null-hint">Inserts the null literal.</div>}
+          <button type="button" className="expression-insert-button" disabled={running} onClick={() => insertExpressionLiteral(expressionKey)}>Insert literal</button>
+        </div>
+        <div className="expression-token-group">
+          <span>Operators</span>
+          <div className="expression-token-grid">
+            {['+', '-', '*', '/', '%', '==', '!=', '>', '>=', '<', '<=', '&&', '||', '!'].map((token) => (
+              <button type="button" key={token} disabled={running} onClick={() => appendExpressionToken(expressionKey, token, 'operator')}>{token}</button>
+            ))}
+            <button type="button" disabled={running} onClick={() => appendExpressionToken(expressionKey, '(', 'open')}>(</button>
+            <button type="button" disabled={running} onClick={() => appendExpressionToken(expressionKey, ')', 'close')}>)</button>
+            <button type="button" disabled={running} onClick={() => appendExpressionToken(expressionKey, ',', 'comma')}>,</button>
+          </div>
+        </div>
+        <div className="hint">Tokens are appended to the end of this expression. You can edit the expression directly above. Function templates use the allowlisted built-in helpers only; arbitrary JavaScript is not evaluated.</div>
+      </div>
+    </details>
+  );
 
   const updateWorkflowExecution = (key: 'timeoutMs' | 'failureMode', value: number | string) => {
     setBase((current) => ({
@@ -1079,7 +1227,8 @@ export default function App() {
                 <label>{selected.data.action === 'if' ? 'Condition expression' : selected.data.action === 'switch' ? 'Switch expression' : 'Case match expression'}
                   <textarea rows={3} spellCheck={false} placeholder={selected.data.action === 'if' ? 'total >= minimum && isActive' : selected.data.action === 'switch' ? 'status' : "'approved'"} value={String(selected.data.config.expression ?? '')} onChange={(event) => updateSelected('expression', event.target.value)} />
                 </label>
-                <div className="hint">Use workflow variables and the safe expression operators. If uses Else and End If markers. Switch compares each Case expression by exact value and type; each Case is a separate branch with no fall-through.</div>
+                <div className="hint">Use workflow variables, operators and the allowlisted built-in expression helpers. If uses Else and End If markers. Switch compares each Case expression by exact value and type; each Case is a separate branch with no fall-through.</div>
+                {renderExpressionBuilder('expression')}
               </>}
               {['for', 'forEach'].includes(selected.data.action) && <>
                 <label>Loop variable
@@ -1090,19 +1239,24 @@ export default function App() {
                 </label>
                 {selected.data.action === 'for' ? <>
                   <label>Start expression<textarea rows={2} spellCheck={false} value={String(selected.data.config.startExpression ?? '0')} onChange={(event) => updateSelected('startExpression', event.target.value)} /></label>
+                  {renderExpressionBuilder('startExpression')}
                   <label>End expression (inclusive)<textarea rows={2} spellCheck={false} value={String(selected.data.config.endExpression ?? '4')} onChange={(event) => updateSelected('endExpression', event.target.value)} /></label>
+                  {renderExpressionBuilder('endExpression')}
                   <label>Step expression<textarea rows={2} spellCheck={false} value={String(selected.data.config.stepExpression ?? '1')} onChange={(event) => updateSelected('stepExpression', event.target.value)} /></label>
+                  {renderExpressionBuilder('stepExpression')}
                   <div className="hint">Runs from Start through End, inclusive. Use a positive step to count up or a negative step to count down. The counter must be a Number variable and the step cannot be zero.</div>
                 </> : <>
                   <label>Items expression (JSON array text)
                     <textarea rows={3} spellCheck={false} placeholder={"'[\"red\", \"green\", \"blue\"]'"} value={String(selected.data.config.itemsExpression ?? "'[\"one\", \"two\"]'")} onChange={(event) => updateSelected('itemsExpression', event.target.value)} />
                   </label>
                   <div className="hint">The expression must return JSON array text containing primitive values, for example <code>{'\'["red", "green"]\''}</code>. Each item is assigned to the selected workflow variable.</div>
+                  {renderExpressionBuilder('itemsExpression')}
                 </>}
               </>}
               {selected.data.action === 'while' && <>
                 <label>While condition expression<textarea rows={3} spellCheck={false} placeholder="counter < 10" value={String(selected.data.config.conditionExpression ?? 'false')} onChange={(event) => updateSelected('conditionExpression', event.target.value)} /></label>
                 <div className="hint">The condition is checked before the first iteration and again at each End Loop. Update the variables used by the condition inside the loop.</div>
+                {renderExpressionBuilder('conditionExpression')}
               </>}
               {selected.data.action === 'try' && <>
                 <label>Error message variable (optional)
@@ -1199,7 +1353,8 @@ export default function App() {
                       : selectedVariable && <label>Text value
                         <input type="text" value={String(selected.data.config.value ?? '')} onChange={(event) => updateSelected('value', event.target.value)} />
                       </label>}
-                <div className="hint">Use variables by name, e.g. <code>price * quantity</code>. Supported operators: +, -, *, /, %, comparisons, &&, || and !. No arbitrary JavaScript or function calls are evaluated.</div>
+                <div className="hint">Use variables by name, e.g. <code>price * quantity</code>. Supported operators: +, -, *, /, %, comparisons, &&, || and !. Only allowlisted built-in functions are available; arbitrary JavaScript is never evaluated.</div>
+                {selected.data.config.valueMode === 'expression' && renderExpressionBuilder('expression')}
               </>}
               {selected.data.action === 'listenForDialog' && <>
                 <label>Dialog type

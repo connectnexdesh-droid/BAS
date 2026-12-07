@@ -18,7 +18,8 @@ BAS Studio is a Windows-first browser automation development environment for rec
 - Workflow-scoped variables reset on each run; session-global variables are shared by name across workflows until BAS Studio closes, with overlapping writes guarded
 - Variable groups organize the editor and live watch panel without changing expression names
 - Visual condition builder for If and While blocks, with typed variable comparisons and AND / OR composition
-- General visual expression builder for workflow variables, typed literals, operators and allowlisted helper functions across control-flow, loop and Set Variable expressions
+- General visual expression builder for workflow variables, typed literals, operators and built-in/user-defined function templates across control-flow, loop and Set Variable expressions
+- Reusable pure workflow functions with typed parameters, ordered local variables, typed return values and isolated local scopes
 - Structured, nested If / Else / End If and Switch / Case / Default Case / End Switch blocks in the Scenario Editor
 - Bounded For, For Each and While loops with Break / Continue and nested-loop support
 - Structured Try / Catch / Finally blocks with error-message variables and correct Finally execution during errors and loop exits
@@ -107,6 +108,6 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for the BAS Free/Premium-aligned product 
 
 ## Security and commercial readiness
 
-The renderer has no direct Node.js access. Electron context isolation and a narrow preload API are enabled. Workflow data is validated in the main process. The expression engine exposes only documented built-in helper functions; it does not expose arbitrary JavaScript execution, eval, property access, function constructors or browser globals. Custom JavaScript remains a separately permissioned future capability.
+The renderer has no direct Node.js access. Electron context isolation and a narrow preload API are enabled. Workflow data is validated in the main process. The expression engine exposes documented built-in helpers and explicitly defined pure workflow functions with typed parameters and isolated local scopes; it does not expose arbitrary JavaScript execution, eval, property access, function constructors or browser globals. Custom JavaScript remains a separately permissioned future capability.
 
 Before commercial release, BAS still needs a broader credential vault, signed installers, auto-update infrastructure, cloud worker isolation, authentication, authorization, audit logging, licensing, billing, observability, abuse controls, and a formal security review.

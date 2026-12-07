@@ -190,7 +190,8 @@ The current runner supports only a single sequential path and a small action set
 - [ ] Advanced object/path helpers, regular expressions, XPath helpers and Spintax.
 - [ ] Regular expressions, XPath helpers and Spintax.
 - [ ] Permissioned custom JavaScript execution with a documented runtime context.
-- [ ] Reusable functions, parameters, return values and sub-workflows.
+- [x] Reusable pure expression functions with typed parameters, ordered local variables, typed return values and isolated local scopes.
+- [x] Workflow functions can call other declared workflow functions; recursive calls are rejected and call depth is capped at 16.
 
 **Exit criteria:** the workflow engine supports real branching, loops and reusable logic; it no longer rejects non-linear workflows.
 

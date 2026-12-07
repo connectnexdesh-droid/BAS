@@ -117,12 +117,12 @@
 - Failure handling supports Stop or Continue, with structured Try/Catch/Finally blocks for workflow-level error recovery; custom retry/recovery policies are not implemented.
 - The workflow runner uses an ordered Scenario sequence with structured conditional and loop blocks; graph-based branching and parallel execution remain unsupported.
 - Global values are session-only (not persisted to disk); global variable names are type-locked for the BAS Studio session, and overlapping runs using the same global variable are rejected to avoid write races.
-- Functions, resources and multithreading are not implemented yet.
+- Reusable functions currently support pure expression logic only; browser-action sub-workflows, resources and multithreading are not implemented yet.
 - The cloud runtime is a not-configured adapter.
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2J — Reusable functions:** add callable workflow functions with typed parameters, return values and isolated local variable scopes.
+**Phase 2J — Resources and data management:** add resource definitions, user-input forms, file/data sources and secure secret storage.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.
@@ -155,7 +155,7 @@
 18. Add Set Variable actions using literal and expression modes; verify typed assignment, unknown variable rejection, invalid expression errors and division-by-zero handling.
 19. Use `{{name}}` and `{{price * quantity}}` in a Log message, URL and Type Text value; confirm current variable values are substituted at execution time.
 20. Confirm older workflow JSON files without a `variables` property still load and run.
-21. Confirm expressions reject function calls, property access, unsupported characters and arbitrary JavaScript.
+21. Confirm unknown function calls, property access, unsupported characters and arbitrary JavaScript are rejected; declared workflow functions and allowlisted built-in helpers are accepted.
 22. Test nested If blocks with true/false conditions and confirm only the matching branch runs; verify parent-inactive nested conditions do not evaluate.
 23. Test If with Else and without Else, plus malformed/unmatched Else and End If markers; malformed structures must fail validation.
 24. Test Switch with string, number and boolean values, multiple Case blocks and Default Case; confirm exact type-aware matching and no fall-through.
@@ -178,3 +178,8 @@
 41. Confirm workflow-scoped variables reset to initial values on every run, while session-global values persist across different WorkflowRunner instances and workflows.
 42. Confirm global variables reject type changes during the app session and block overlapping runs that use the same global name; confirm unrelated global names can run independently.
 43. Confirm variable groups appear consistently in the editor and live watch panel, and legacy variables without scope/group retain workflow/General defaults.
+44. Create a workflow function with typed parameters, ordered local variables and a typed return expression; save/reopen and confirm its definition persists.
+45. Call functions from If, Set Variable, loop expressions and dynamic text; verify argument count, strict argument types and strict return types.
+46. Confirm each function call has an isolated scope: parameters and declared locals are available, workflow/global variables are not captured, and separate calls do not leak local values.
+47. Call one workflow function from another; confirm recursive calls are rejected with a clear error and nesting cannot exceed 16 calls.
+48. Remove or rename a function used by an expression; confirm the missing function fails safely with a clear error and arbitrary JavaScript remains rejected.

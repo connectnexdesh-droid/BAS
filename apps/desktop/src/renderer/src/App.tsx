@@ -201,6 +201,9 @@ export default function App() {
   const expressionBuilderSelectedVariable = (base.variables ?? []).find((variable) => variable.name === expressionBuilderVariable) ?? (base.variables ?? [])[0];
   const expressionBuilderSelectedFunction = EXPRESSION_FUNCTIONS.find((helper) => helper.name === expressionBuilderFunction) ?? EXPRESSION_FUNCTIONS[0];
   const expressionBuilderSelectedWorkflowFunction = (base.functions ?? []).find((definition) => expressionBuilderFunction === 'workflow:' + definition.id);
+  const expressionBuilderFunctionValue = expressionBuilderSelectedWorkflowFunction
+    ? 'workflow:' + expressionBuilderSelectedWorkflowFunction.id
+    : EXPRESSION_FUNCTIONS.some((helper) => helper.name === expressionBuilderFunction) ? expressionBuilderFunction : 'upper';
   const groupedWorkflowVariables = useMemo(() => {
     const groups = new Map<string, WorkflowVariableDefinition[]>();
     for (const variable of base.variables ?? []) {
@@ -639,7 +642,7 @@ export default function App() {
         </div>
         <div className="expression-builder-row">
           <label>Function
-            <select disabled={running} value={expressionBuilderFunction} onChange={(event) => setExpressionBuilderFunction(event.target.value)}>
+            <select disabled={running} value={expressionBuilderFunctionValue} onChange={(event) => setExpressionBuilderFunction(event.target.value)}>
               {['String', 'Number', 'Date', 'Array / JSON', 'Conversion'].map((category) => (
                 <optgroup key={category} label={category}>
                   {EXPRESSION_FUNCTIONS.filter((helper) => helper.category === category).map((helper) => <option key={helper.name} value={helper.name}>{helper.signature}</option>)}
@@ -722,7 +725,7 @@ export default function App() {
   };
 
   const addWorkflowFunction = () => {
-    const existing = new Set([...(base.functions ?? []).map((definition) => definition.name.toLowerCase()), ...EXPRESSION_FUNCTIONS.map((helper) => helper.name.toLowerCase())]);
+    const existing = new Set([...(base.functions ?? []).map((definition) => definition.name.toLowerCase()), ...(base.variables ?? []).map((variable) => variable.name.toLowerCase()), ...EXPRESSION_FUNCTIONS.map((helper) => helper.name.toLowerCase())]);
     let suffix = 1;
     while (existing.has('customfunction' + suffix)) suffix += 1;
     const definition: WorkflowFunctionDefinition = {

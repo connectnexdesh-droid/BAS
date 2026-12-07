@@ -1,0 +1,12 @@
+{
+  "name": "@bas/browser-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/runner.ts",
+  "types": "./src/runner.ts",
+  "dependencies": {
+    "@bas/workflow-core": "0.1.0",
+    "playwright": "^1.53.2"
+  }
+}

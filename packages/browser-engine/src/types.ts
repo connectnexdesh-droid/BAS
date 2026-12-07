@@ -1,4 +1,4 @@
-import type { ExecutionResult, ExpressionValue, RuntimeLog, WorkflowExecutionSettings, WorkflowNodeDefinition, WorkflowVariableDefinition } from '@bas/workflow-core';
+import type { ExecutionResult, ExpressionValue, RuntimeLog, WorkflowExecutionSettings, WorkflowFunctionDefinition, WorkflowNodeDefinition, WorkflowVariableDefinition } from '@bas/workflow-core';
 import type { ExecutionControl } from './execution-control';
 
 export type LogEmitter = (entry: RuntimeLog) => void;
@@ -11,5 +11,5 @@ export interface ProxyLaunchOptions {
 }
 
 export interface RuntimeAdapter {
-  run(nodes: WorkflowNodeDefinition[], emit: LogEmitter, control: ExecutionControl, settings?: WorkflowExecutionSettings, variables?: WorkflowVariableDefinition[], globalVariables?: Map<string, ExpressionValue>): Promise<Pick<ExecutionResult, 'executedNodes' | 'failedNodes' | 'screenshotPaths'>>;
+  run(nodes: WorkflowNodeDefinition[], emit: LogEmitter, control: ExecutionControl, settings?: WorkflowExecutionSettings, variables?: WorkflowVariableDefinition[], globalVariables?: Map<string, ExpressionValue>, functions?: WorkflowFunctionDefinition[]): Promise<Pick<ExecutionResult, 'executedNodes' | 'failedNodes' | 'screenshotPaths'>>;
 }

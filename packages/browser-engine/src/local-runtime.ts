@@ -5,7 +5,7 @@ import {
   ACTION_RETRY_MAX, ACTION_TIMEOUT_DEFAULT_MS, CONTROL_FLOW_ACTIONS, CONTROL_FLOW_MARKERS, MAX_LOOP_ITERATIONS, RETRYABLE_ACTIONS, TIMED_ACTIONS, createId,
   evaluateExpression, formatExpressionValue, interpolateTemplate
 } from '@bas/workflow-core';
-import type { ExpressionValue, RuntimeLog, WorkflowExecutionSettings, WorkflowNodeDefinition, WorkflowVariableDefinition } from '@bas/workflow-core';
+import type { ExpressionValue, RuntimeLog, WorkflowExecutionSettings, WorkflowFunctionDefinition, WorkflowNodeDefinition, WorkflowVariableDefinition } from '@bas/workflow-core';
 import type { LogEmitter, ProxyLaunchOptions, RuntimeAdapter } from './types';
 import { ExecutionCancelledError, ExecutionTimeoutError } from './execution-control';
 import type { ExecutionControl } from './execution-control';
@@ -97,14 +97,14 @@ function number(node: WorkflowNodeDefinition, key: string, fallback: number): nu
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
-function resolveNodeConfig(node: WorkflowNodeDefinition, scope: Record<string, ExpressionValue>): WorkflowNodeDefinition {
+function resolveNodeConfig(node: WorkflowNodeDefinition, scope: Record<string, ExpressionValue>, functions: readonly WorkflowFunctionDefinition[] = []): WorkflowNodeDefinition {
   const config = Object.fromEntries(Object.entries(node.data.config).map(([key, value]) => [
     key,
-    typeof value === 'string' && !key.toLowerCase().endsWith('expression') ? interpolateTemplate(value, scope) : value
+    typeof value === 'string' && !key.toLowerCase().endsWith('expression') ? interpolateTemplate(value, scope, functions) : value
   ])) as WorkflowNodeDefinition['data']['config'];
   return {
     ...node,
-    data: { ...node.data, label: interpolateTemplate(node.data.label, scope), config }
+    data: { ...node.data, label: interpolateTemplate(node.data.label, scope, functions), config }
   };
 }
 
@@ -196,7 +196,8 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
     control: ExecutionControl,
     settings: WorkflowExecutionSettings = {},
     variableDefinitions: WorkflowVariableDefinition[] = [],
-    globalVariables?: Map<string, ExpressionValue>
+    globalVariables?: Map<string, ExpressionValue>,
+    workflowFunctions: WorkflowFunctionDefinition[] = []
   ): Promise<{ executedNodes: number; failedNodes: number; screenshotPaths: string[] }> {
     let browser: Browser | undefined;
     let context: BrowserContext | undefined;
@@ -404,11 +405,11 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             emitLog(emit, 'info', 'Retrying: ' + node.data.label + ' (' + attempt + '/' + retryCount + ')', node.id);
           }
           try {
-            node = resolveNodeConfig(workflowNode, variableValues);
+            node = resolveNodeConfig(workflowNode, variableValues, workflowFunctions);
         switch (node.action) {
           case 'if': {
             const parentActive = branchIsActive();
-            const condition = parentActive ? Boolean(evaluateExpression(text(node, 'expression'), variableValues)) : false;
+            const condition = parentActive ? Boolean(evaluateExpression(text(node, 'expression'), variableValues, workflowFunctions)) : false;
             controlFrames.push({ kind: 'if', parentActive, condition, active: parentActive && condition, elseSeen: false });
             emitLog(emit, 'info', parentActive ? 'If condition evaluated to ' + condition + '.' : 'Nested If skipped because its parent branch is inactive.', node.id);
             break;
@@ -430,7 +431,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
           }
           case 'switch': {
             const parentActive = branchIsActive();
-            const switchValue = parentActive ? evaluateExpression(text(node, 'expression'), variableValues) : null;
+            const switchValue = parentActive ? evaluateExpression(text(node, 'expression'), variableValues, workflowFunctions) : null;
             controlFrames.push({ kind: 'switch', parentActive, switchValue, matched: false, defaultSeen: false, active: false });
             emitLog(emit, 'info', parentActive ? 'Switch expression evaluated to ' + formatExpressionValue(switchValue) + '.' : 'Nested Switch skipped because its parent branch is inactive.', node.id);
             break;
@@ -438,7 +439,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
           case 'case': {
             const frame = controlFrames[controlFrames.length - 1];
             if (!frame || frame.kind !== 'switch' || frame.defaultSeen) throw new Error('Case marker does not match an open Switch block.');
-            const caseValue = frame.parentActive && !frame.matched ? evaluateExpression(text(node, 'expression'), variableValues) : null;
+            const caseValue = frame.parentActive && !frame.matched ? evaluateExpression(text(node, 'expression'), variableValues, workflowFunctions) : null;
             const matched = frame.parentActive && !frame.matched && frame.switchValue === caseValue;
             if (matched) frame.matched = true;
             frame.active = matched;
@@ -515,9 +516,9 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             const endIndex = loopEndIndices.get(nodeIndex);
             if (endIndex === undefined) throw new Error('For Loop is missing its End Loop marker.');
             if (!variable || variable.type !== 'number') throw new Error('For Loop requires a declared Number variable.');
-            const startValue = parentActive ? evaluateExpression(text(node, 'startExpression'), variableValues) : 0;
-            const endValue = parentActive ? evaluateExpression(text(node, 'endExpression'), variableValues) : 0;
-            const stepValue = parentActive ? evaluateExpression(text(node, 'stepExpression', '1'), variableValues) : 1;
+            const startValue = parentActive ? evaluateExpression(text(node, 'startExpression'), variableValues, workflowFunctions) : 0;
+            const endValue = parentActive ? evaluateExpression(text(node, 'endExpression'), variableValues, workflowFunctions) : 0;
+            const stepValue = parentActive ? evaluateExpression(text(node, 'stepExpression', '1'), variableValues, workflowFunctions) : 1;
             if (typeof startValue !== 'number' || !Number.isFinite(startValue)
               || typeof endValue !== 'number' || !Number.isFinite(endValue)
               || typeof stepValue !== 'number' || !Number.isFinite(stepValue) || stepValue === 0) {
@@ -546,7 +547,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             if (!variable) throw new Error('For Each Loop requires a declared workflow variable.');
             let items: ExpressionValue[] = [];
             if (parentActive) {
-              const rawItems = evaluateExpression(text(node, 'itemsExpression'), variableValues);
+              const rawItems = evaluateExpression(text(node, 'itemsExpression'), variableValues, workflowFunctions);
               if (typeof rawItems !== 'string') throw new Error('For Each items expression must return JSON array text.');
               let parsed: unknown;
               try { parsed = JSON.parse(rawItems); } catch { throw new Error('For Each items expression must return valid JSON array text.'); }
@@ -576,7 +577,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             const endIndex = loopEndIndices.get(nodeIndex);
             if (endIndex === undefined) throw new Error('While Loop is missing its End Loop marker.');
             const conditionExpression = text(node, 'conditionExpression');
-            const condition = parentActive ? Boolean(evaluateExpression(conditionExpression, variableValues)) : false;
+            const condition = parentActive ? Boolean(evaluateExpression(conditionExpression, variableValues, workflowFunctions)) : false;
             const frame: RuntimeLoopFrame = {
               kind: 'loop', loopType: 'while', parentActive, active: condition,
               startIndex: nodeIndex, endIndex, iterations: condition ? 1 : 0,
@@ -628,7 +629,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
                 emitLog(emit, 'info', 'For Each Loop completed after ' + frame.iterations + ' iteration(s).', node.id);
               }
             } else {
-              const condition = Boolean(evaluateExpression(frame.conditionExpression ?? 'false', variableValues));
+              const condition = Boolean(evaluateExpression(frame.conditionExpression ?? 'false', variableValues, workflowFunctions));
               if (condition) {
                 if (frame.iterations >= MAX_LOOP_ITERATIONS) throw new Error('Loop exceeded the safety limit of ' + MAX_LOOP_ITERATIONS + ' iterations.');
                 frame.iterations += 1;
@@ -661,7 +662,7 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
             if (!variable) throw new Error('Workflow variable "' + variableName + '" is not declared.');
             const valueMode = text(node, 'valueMode', 'literal');
             const rawValue: ExpressionValue = valueMode === 'expression'
-              ? evaluateExpression(text(node, 'expression'), variableValues)
+              ? evaluateExpression(text(node, 'expression'), variableValues, workflowFunctions)
               : node.data.config.value ?? '';
             const nextValue = coerceVariableValue(rawValue, variable);
             variableValues[variableName] = nextValue;

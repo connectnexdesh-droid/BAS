@@ -1,5 +1,5 @@
 import { getExecutionOrder, validateControlFlowStructure, validateWorkflow } from '@bas/workflow-core';
-import type { ExecutionResult, ExecutionTarget, ExpressionValue, WorkflowDefinition, WorkflowVariableDefinition } from '@bas/workflow-core';
+import type { ExecutionResult, ExecutionTarget, ExpressionValue, WorkflowDefinition, WorkflowFunctionDefinition, WorkflowVariableDefinition } from '@bas/workflow-core';
 import { CloudRuntimeAdapter } from './cloud-runtime';
 import { LocalPlaywrightRuntime } from './local-runtime';
 import type { LogEmitter, ProxyLaunchOptions, RuntimeAdapter } from './types';
@@ -79,7 +79,7 @@ export class WorkflowRunner {
           message: 'Running ' + runNodes.length + ' selected action(s) from "' + runNodes[0].data.label + '" to "' + runNodes[runNodes.length - 1].data.label + '". Skipping ' + skippedBefore + ' before and ' + skippedAfter + ' after.'
         });
       }
-      const result = await this.adapters[target].run(runNodes, emit, control, workflow.execution ?? {}, workflow.variables ?? [], sessionGlobalVariables);
+      const result = await this.adapters[target].run(runNodes, emit, control, workflow.execution ?? {}, workflow.variables ?? [], sessionGlobalVariables, workflow.functions ?? []);
       await control.checkpoint();
       control.complete();
       return {

@@ -195,7 +195,8 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
     emit: LogEmitter,
     control: ExecutionControl,
     settings: WorkflowExecutionSettings = {},
-    variableDefinitions: WorkflowVariableDefinition[] = []
+    variableDefinitions: WorkflowVariableDefinition[] = [],
+    globalVariables?: Map<string, ExpressionValue>
   ): Promise<{ executedNodes: number; failedNodes: number; screenshotPaths: string[] }> {
     let browser: Browser | undefined;
     let context: BrowserContext | undefined;
@@ -204,9 +205,23 @@ export class LocalPlaywrightRuntime implements RuntimeAdapter {
     const dialogListeners = new Map<Page, (browserDialog: Dialog) => void>();
     let executedNodes = 0;
     let failedNodes = 0;
-    const variableValues: Record<string, ExpressionValue> = Object.create(null) as Record<string, ExpressionValue>;
+    const globalVariableNames = new Set(variableDefinitions.filter((variable) => variable.scope === 'global').map((variable) => variable.name));
+    const variableTarget = Object.create(null) as Record<string, ExpressionValue>;
+    const variableValues: Record<string, ExpressionValue> = new Proxy(variableTarget, {
+      set(target, property, value: unknown): boolean {
+        if (typeof property !== 'string') return Reflect.set(target, property, value);
+        target[property] = value as ExpressionValue;
+        if (globalVariableNames.has(property)) globalVariables?.set(property, value as ExpressionValue);
+        return true;
+      }
+    });
     const variablesByName = new Map(variableDefinitions.map((variable) => [variable.name, variable]));
-    for (const variable of variableDefinitions) variableValues[variable.name] = variable.initialValue;
+    for (const variable of variableDefinitions) {
+      const initialValue = variable.scope === 'global' && globalVariables?.has(variable.name)
+        ? globalVariables.get(variable.name) as ExpressionValue
+        : variable.initialValue;
+      variableValues[variable.name] = initialValue;
+    }
     emitVariableSnapshot(emit, variableValues);
     const controlFrames: RuntimeControlFrame[] = [];
     const loopEndIndices = getLoopEndIndices(nodes);

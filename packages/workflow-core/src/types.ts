@@ -43,11 +43,17 @@ export interface WorkflowExecutionSettings {
 
 export type WorkflowVariableType = 'string' | 'number' | 'boolean';
 
+export type WorkflowVariableScope = 'workflow' | 'global';
+
 export interface WorkflowVariableDefinition {
   id: string;
   name: string;
   type: WorkflowVariableType;
   initialValue: string | number | boolean;
+  /** Workflow variables reset on each run; global variables are shared by name for the current BAS Studio session. */
+  scope?: WorkflowVariableScope;
+  /** Optional presentation group; it does not change the variable's runtime name or visibility. */
+  group?: string;
 }
 
 export interface WorkflowDefinition {

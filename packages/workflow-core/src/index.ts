@@ -137,6 +137,12 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
     if (variable.type !== 'string' && variable.type !== 'number' && variable.type !== 'boolean') {
       throw new Error('Workflow variable type must be string, number or boolean: ' + variable.name);
     }
+    if (variable.scope !== undefined && variable.scope !== 'workflow' && variable.scope !== 'global') {
+      throw new Error('Workflow variable scope must be workflow or global: ' + variable.name);
+    }
+    if (variable.group !== undefined && (typeof variable.group !== 'string' || variable.group.length > 64)) {
+      throw new Error('Workflow variable group must be text up to 64 characters: ' + variable.name);
+    }
     const initialValue = variable.initialValue;
     if (variable.type === 'string' && (typeof initialValue !== 'string' || initialValue.length > 10_000)) {
       throw new Error('String variable initial values must be text up to 10,000 characters: ' + variable.name);

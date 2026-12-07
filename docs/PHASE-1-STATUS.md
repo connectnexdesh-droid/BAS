@@ -100,7 +100,8 @@
 - [x] Live variable watch panel for workflow-scoped values, updated by Set Variable, For, For Each and error handlers.
 - [x] Visual condition builder for If and While blocks, with typed comparisons and AND / OR composition.
 - [x] General visual expression builder for variables, typed literals, operators and allowlisted functions across conditions, loops and Set Variable expressions.
-- [ ] Local/global variable scopes and groups.
+- [x] Workflow scope resets on each run; session-global scope shares values by name across workflows until BAS Studio closes.
+- [x] Variable groups organize variables in the editor and live watch panel.
 - [x] Built-in safe expression helpers for text, numeric calculations, date handling, conversions and JSON arrays.
 - [x] Structured nested If / Else / End If blocks with expression-based conditions.
 - [x] Structured Switch / Case / Default Case / End Switch blocks with exact type-aware matching and no implicit fall-through.
@@ -115,13 +116,13 @@
 ## Current limitations
 - Failure handling supports Stop or Continue, with structured Try/Catch/Finally blocks for workflow-level error recovery; custom retry/recovery policies are not implemented.
 - The workflow runner uses an ordered Scenario sequence with structured conditional and loop blocks; graph-based branching and parallel execution remain unsupported.
-- Variable scopes are currently workflow-wide; local/global scopes and variable groups are not implemented. The live variable watch panel is available.
+- Global values are session-only (not persisted to disk); global variable names are type-locked for the BAS Studio session, and overlapping runs using the same global variable are rejected to avoid write races.
 - Functions, resources and multithreading are not implemented yet.
 - The cloud runtime is a not-configured adapter.
 - Proxy configuration is not yet exposed as a workflow action/resource.
 
 ## Next phase
-**Phase 2I — Variable scopes:** add local/global variable scopes and variable groups while preserving compatibility with existing workflow-wide variables.
+**Phase 2J — Reusable functions:** add callable workflow functions with typed parameters, return values and isolated local variable scopes.
 
 ## Manual acceptance checks
 1. Start browser recording and confirm a visible Chromium window opens.
@@ -174,3 +175,6 @@
 38. Run workflows that update variables through Set Variable, For, For Each and Try/Catch; confirm the live watch panel updates values and retains the final values after completion.
 39. Build If and While conditions using String, Number and Boolean variables; combine multiple comparisons with AND / OR and confirm the generated expressions validate.
 40. Use the visual expression builder in Switch, Case, For, For Each, While and Set Variable; insert typed literals, operators, variables and each built-in helper template, then run the workflow and confirm results.
+41. Confirm workflow-scoped variables reset to initial values on every run, while session-global values persist across different WorkflowRunner instances and workflows.
+42. Confirm global variables reject type changes during the app session and block overlapping runs that use the same global name; confirm unrelated global names can run independently.
+43. Confirm variable groups appear consistently in the editor and live watch panel, and legacy variables without scope/group retain workflow/General defaults.

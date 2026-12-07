@@ -184,7 +184,8 @@ The current runner supports only a single sequential path and a small action set
 - [x] Live variable watch panel for workflow-scoped values, updated by Set Variable, For, For Each and error handlers.
 - [x] Visual condition builder for If and While blocks, with typed variable values and AND / OR composition.
 - [x] General visual expression builder for workflow variables, typed literals, operators and all allowlisted helper functions across If, Switch, Case, For, For Each, While and Set Variable expressions.
-- [ ] Local/global variable scopes and groups.
+- [x] Workflow scope (reset on each run) and session-global scope (shared by name across workflows until BAS Studio closes).
+- [x] Variable groups in the editor and live watch panel; group names are presentation metadata only.
 - [x] Allowlisted string, numeric, date, conversion and JSON-array helper functions in the safe expression language.
 - [ ] Advanced object/path helpers, regular expressions, XPath helpers and Spintax.
 - [ ] Regular expressions, XPath helpers and Spintax.

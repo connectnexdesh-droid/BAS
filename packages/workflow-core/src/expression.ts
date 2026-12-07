@@ -1,3 +1,5 @@
+import type { WorkflowFunctionDefinition, WorkflowVariableType } from './types';
+
 export type ExpressionValue = string | number | boolean | null;
 export type ExpressionScope = Readonly<Record<string, ExpressionValue>>;
 
@@ -405,6 +407,51 @@ function evaluateBuiltinFunction(name: string, args: ExpressionValue[]): Express
   }
 }
 
+
+function assertFunctionValueType(value: ExpressionValue, type: WorkflowVariableType, label: string): void {
+  const valid = type === 'string'
+    ? typeof value === 'string'
+    : type === 'number'
+      ? typeof value === 'number' && Number.isFinite(value)
+      : typeof value === 'boolean';
+  if (!valid) throw new Error(label + ' must return a ' + type + ' value.');
+}
+
+function evaluateWorkflowFunction(
+  definition: WorkflowFunctionDefinition,
+  args: ExpressionValue[],
+  functions: readonly WorkflowFunctionDefinition[],
+  callStack: readonly string[]
+): ExpressionValue {
+  if (callStack.includes(definition.name)) {
+    throw new Error('Recursive workflow function calls are not supported: ' + [...callStack, definition.name].join(' → ') + '.');
+  }
+  if (callStack.length >= 16) throw new Error('Workflow function call depth cannot exceed 16.');
+  if (args.length !== definition.parameters.length) {
+    throw new Error(definition.name + ' expects ' + definition.parameters.length + ' argument(s), received ' + args.length + '.');
+  }
+
+  // Deliberately create a fresh scope for every invocation. Workflow/global
+  // variables are not captured; only typed parameters and declared locals exist.
+  const localScope = Object.create(null) as Record<string, ExpressionValue>;
+  definition.parameters.forEach((parameter, index) => {
+    const value = args[index] ?? null;
+    assertFunctionValueType(value, parameter.type, definition.name + ' parameter "' + parameter.name + '"');
+    localScope[parameter.name] = value;
+  });
+
+  const nestedCallStack = [...callStack, definition.name];
+  for (const local of definition.localVariables ?? []) {
+    const value = evaluateExpression(local.expression, localScope, functions, nestedCallStack);
+    assertFunctionValueType(value, local.type, definition.name + ' local variable "' + local.name + '"');
+    localScope[local.name] = value;
+  }
+
+  const result = evaluateExpression(definition.returnExpression, localScope, functions, nestedCallStack);
+  assertFunctionValueType(result, definition.returnType, definition.name + ' return value');
+  return result;
+}
+
 function applyBinary(operator: string, left: ExpressionValue, right: ExpressionValue): ExpressionValue {
   switch (operator) {
     case '||': return Boolean(left) || Boolean(right);
@@ -456,7 +503,12 @@ function applyBinary(operator: string, left: ExpressionValue, right: ExpressionV
  * limited to a documented built-in allowlist; no eval, property access,
  * constructors, arbitrary code or browser globals are available.
  */
-export function evaluateExpression(expression: string, scope: ExpressionScope = {}): ExpressionValue {
+export function evaluateExpression(
+  expression: string,
+  scope: ExpressionScope = {},
+  functions: readonly WorkflowFunctionDefinition[] = [],
+  callStack: readonly string[] = []
+): ExpressionValue {
   if (typeof expression !== 'string' || expression.trim().length === 0) {
     throw new Error('Expression cannot be empty.');
   }
@@ -512,7 +564,10 @@ export function evaluateExpression(expression: string, scope: ExpressionScope = 
         const args = parseArguments();
         if (current().value !== ')') throw new Error('Expected closing parenthesis after function arguments at position ' + current().position + '.');
         consume();
-        return evaluateBuiltinFunction(token.value, args);
+        const workflowFunction = functions.find((candidate) => candidate.name === token.value);
+        return workflowFunction
+          ? evaluateWorkflowFunction(workflowFunction, args, functions, callStack)
+          : evaluateBuiltinFunction(token.value, args);
       }
       if (!Object.prototype.hasOwnProperty.call(scope, token.value)) {
         throw new Error('Unknown variable "' + token.value + '" in expression.');
@@ -549,9 +604,9 @@ export function formatExpressionValue(value: ExpressionValue): string {
 }
 
 /** Replaces {{ expression }} placeholders in action fields and log messages. */
-export function interpolateTemplate(template: string, scope: ExpressionScope): string {
+export function interpolateTemplate(template: string, scope: ExpressionScope, functions: readonly WorkflowFunctionDefinition[] = []): string {
   if (template.length > 10_000) throw new Error('Template exceeds the 10,000-character limit.');
   return template.replace(/\\{\\{([\\s\\S]*?)\\}\\}/g, (_match, expression: string) =>
-    formatExpressionValue(evaluateExpression(expression.trim(), scope))
+    formatExpressionValue(evaluateExpression(expression.trim(), scope, functions))
   );
 }

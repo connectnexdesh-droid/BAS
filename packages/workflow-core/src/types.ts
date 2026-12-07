@@ -56,6 +56,30 @@ export interface WorkflowVariableDefinition {
   group?: string;
 }
 
+export interface WorkflowFunctionParameterDefinition {
+  id: string;
+  name: string;
+  type: WorkflowVariableType;
+}
+
+export interface WorkflowFunctionLocalVariableDefinition {
+  id: string;
+  name: string;
+  type: WorkflowVariableType;
+  /** Evaluated in declaration order using only parameters and earlier local variables. */
+  expression: string;
+}
+
+/** A safe, pure, reusable expression function with an isolated parameter/local scope. */
+export interface WorkflowFunctionDefinition {
+  id: string;
+  name: string;
+  parameters: WorkflowFunctionParameterDefinition[];
+  localVariables?: WorkflowFunctionLocalVariableDefinition[];
+  returnType: WorkflowVariableType;
+  returnExpression: string;
+}
+
 export interface WorkflowDefinition {
   id: string;
   name: string;
@@ -65,6 +89,8 @@ export interface WorkflowDefinition {
   execution?: WorkflowExecutionSettings;
   /** Optional for backwards compatibility with earlier workflow JSON files. */
   variables?: WorkflowVariableDefinition[];
+  /** Optional pure expression functions; older workflow files remain valid. */
+  functions?: WorkflowFunctionDefinition[];
   nodes: WorkflowNodeDefinition[];
   edges: WorkflowEdgeDefinition[];
 }

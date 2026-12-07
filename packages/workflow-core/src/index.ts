@@ -1,4 +1,5 @@
-import type { ActionType, WorkflowDefinition, WorkflowNodeDefinition, WorkflowVariableDefinition } from './types';
+import type { ActionType, WorkflowDefinition, WorkflowFunctionDefinition, WorkflowNodeDefinition, WorkflowVariableDefinition } from './types';
+import { EXPRESSION_FUNCTIONS } from './expression';
 export * from './types';
 export * from './expression';
 
@@ -152,6 +153,83 @@ export function validateWorkflow(input: unknown): asserts input is WorkflowDefin
     }
     if (variable.type === 'boolean' && typeof initialValue !== 'boolean') {
       throw new Error('Boolean variable initial values must be true or false: ' + variable.name);
+    }
+  }
+
+
+  if (workflow.functions !== undefined && !Array.isArray(workflow.functions)) {
+    throw new Error('Workflow functions must be an array.');
+  }
+  const functions = workflow.functions ?? [];
+  if (functions.length > 100) throw new Error('A workflow cannot define more than 100 functions.');
+  const functionIds = new Set<string>();
+  const functionNames = new Set<string>();
+  const builtInFunctionNames = new Set<string>(EXPRESSION_FUNCTIONS.map((helper) => helper.name));
+  for (const candidate of functions as unknown[]) {
+    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+      throw new Error('Each workflow function must be an object.');
+    }
+    const definition = candidate as Partial<WorkflowFunctionDefinition>;
+    if (typeof definition.id !== 'string' || !definition.id.trim() || functionIds.has(definition.id)) {
+      throw new Error('Workflow function IDs must be present and unique.');
+    }
+    functionIds.add(definition.id);
+    if (typeof definition.name !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]{0,47}$/.test(definition.name)
+      || ['true', 'false', 'null'].includes(definition.name)) {
+      throw new Error('Function names must be valid identifiers (1–48 letters, numbers or underscores).');
+    }
+    const normalizedFunctionName = definition.name.toLowerCase();
+    if (functionNames.has(normalizedFunctionName) || builtInFunctionNames.has(definition.name)) {
+      throw new Error('Workflow function names must be unique and cannot replace built-in helpers: ' + definition.name);
+    }
+    if (variableNames.has(definition.name)) {
+      throw new Error('Workflow function names cannot match workflow variable names: ' + definition.name);
+    }
+    functionNames.add(normalizedFunctionName);
+    if (!Array.isArray(definition.parameters) || definition.parameters.length > 20) {
+      throw new Error('Workflow function parameters must be an array containing no more than 20 items: ' + definition.name);
+    }
+    const localVariables = definition.localVariables ?? [];
+    if (!Array.isArray(localVariables) || localVariables.length > 20) {
+      throw new Error('Workflow function local variables must be an array containing no more than 20 items: ' + definition.name);
+    }
+    if (definition.returnType !== 'string' && definition.returnType !== 'number' && definition.returnType !== 'boolean') {
+      throw new Error('Workflow function return type must be string, number or boolean: ' + definition.name);
+    }
+    if (typeof definition.returnExpression !== 'string' || !definition.returnExpression.trim() || definition.returnExpression.length > 2048) {
+      throw new Error('Workflow function return expression must contain 1–2,048 characters: ' + definition.name);
+    }
+
+    const localNames = new Set<string>();
+    const localIds = new Set<string>();
+    const validateLocalName = (id: unknown, name: unknown, type: unknown, label: string): void => {
+      if (typeof id !== 'string' || !id.trim() || localIds.has(id)) {
+        throw new Error('Function parameter/local IDs must be present and unique: ' + definition.name);
+      }
+      localIds.add(id);
+      if (typeof name !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(name)
+        || ['true', 'false', 'null'].includes(name) || localNames.has(name)) {
+        throw new Error('Function parameter/local names must be unique valid identifiers: ' + definition.name);
+      }
+      localNames.add(name);
+      if (type !== 'string' && type !== 'number' && type !== 'boolean') {
+        throw new Error('Function ' + label + ' type must be string, number or boolean: ' + definition.name);
+      }
+    };
+    for (const parameter of definition.parameters) {
+      if (!parameter || typeof parameter !== 'object' || Array.isArray(parameter)) {
+        throw new Error('Workflow function parameters must be objects: ' + definition.name);
+      }
+      validateLocalName(parameter.id, parameter.name, parameter.type, 'parameter');
+    }
+    for (const local of localVariables) {
+      if (!local || typeof local !== 'object' || Array.isArray(local)) {
+        throw new Error('Workflow function local variables must be objects: ' + definition.name);
+      }
+      validateLocalName(local.id, local.name, local.type, 'local variable');
+      if (typeof local.expression !== 'string' || !local.expression.trim() || local.expression.length > 2048) {
+        throw new Error('Function local variable expressions must contain 1–2,048 characters: ' + definition.name + '.' + local.name);
+      }
     }
   }
 

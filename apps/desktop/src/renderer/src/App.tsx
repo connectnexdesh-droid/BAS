@@ -584,11 +584,11 @@ export default function App() {
       return;
     }
     if (kind === 'operator') {
-      const separator = existing && !/[([{,]$/.test(existing) ? ' ' : '';
+      const separator = existing && !/(?:\(|\[|\{|,)$/.test(existing) ? ' ' : '';
       updateSelected(expressionKey, existing + separator + token + ' ');
       return;
     }
-    const separator = existing && !/[([{,]$/.test(existing) ? ' ' : '';
+    const separator = existing && !/(?:\(|\[|\{|,)$/.test(existing) ? ' ' : '';
     updateSelected(expressionKey, existing + separator + token);
   };
 
@@ -635,7 +635,11 @@ export default function App() {
         </div>
         <div className="expression-builder-row">
           <label>Literal type
-            <select disabled={running} value={expressionBuilderLiteralType} onChange={(event) => setExpressionBuilderLiteralType(event.target.value as 'string' | 'number' | 'boolean' | 'null')}>
+            <select disabled={running} value={expressionBuilderLiteralType} onChange={(event) => {
+              const type = event.target.value as 'string' | 'number' | 'boolean' | 'null';
+              setExpressionBuilderLiteralType(type);
+              setExpressionBuilderLiteral(type === 'number' ? '0' : type === 'boolean' ? 'true' : 'text');
+            }}>
               <option value="string">String</option><option value="number">Number</option><option value="boolean">Boolean</option><option value="null">Null</option>
             </select>
           </label>

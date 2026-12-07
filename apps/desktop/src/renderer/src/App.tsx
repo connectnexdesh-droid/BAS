@@ -9,7 +9,7 @@ import {
   CONTROL_FLOW_ACTIONS, CONTROL_FLOW_MARKERS, EXPRESSION_FUNCTIONS, RETRYABLE_ACTIONS, TIMED_ACTIONS, WORKFLOW_TIMEOUT_MAX_MS,
   createDefaultWorkflow, createId, createWorkflowNode, getExecutionOrder,
   type ActionType, type ExecutionTarget, type RuntimeLog,
-  type WorkflowDefinition, type WorkflowExecutionSettings, type WorkflowNodeDefinition, type WorkflowVariableDefinition, type RecordedAction, type RecorderTab
+  type WorkflowDefinition, type WorkflowExecutionSettings, type WorkflowFunctionDefinition, type WorkflowFunctionLocalVariableDefinition, type WorkflowFunctionParameterDefinition, type WorkflowNodeDefinition, type WorkflowVariableDefinition, type RecordedAction, type RecorderTab
 } from '@bas/workflow-core';
 
 interface CanvasData extends Record<string, unknown> {
@@ -75,6 +75,11 @@ function expressionFunctionTemplate(name: string): string {
     formatDate: "formatDate('2026-01-01', 'YYYY-MM-DD')"
   };
   return templates[name] ?? name + '()';
+}
+
+function workflowFunctionTemplate(definition: WorkflowFunctionDefinition): string {
+  const args = definition.parameters.map((parameter) => parameter.type === 'string' ? "'text'" : parameter.type === 'number' ? '0' : 'true');
+  return definition.name + '(' + args.join(', ') + ')';
 }
 
 function cloneCanvasNode(source: CanvasNode): CanvasNode {
@@ -195,6 +200,7 @@ export default function App() {
   const conditionBuilderSelectedVariable = (base.variables ?? []).find((variable) => variable.name === conditionBuilderVariable) ?? (base.variables ?? [])[0];
   const expressionBuilderSelectedVariable = (base.variables ?? []).find((variable) => variable.name === expressionBuilderVariable) ?? (base.variables ?? [])[0];
   const expressionBuilderSelectedFunction = EXPRESSION_FUNCTIONS.find((helper) => helper.name === expressionBuilderFunction) ?? EXPRESSION_FUNCTIONS[0];
+  const expressionBuilderSelectedWorkflowFunction = (base.functions ?? []).find((definition) => expressionBuilderFunction === 'workflow:' + definition.id);
   const groupedWorkflowVariables = useMemo(() => {
     const groups = new Map<string, WorkflowVariableDefinition[]>();
     for (const variable of base.variables ?? []) {
@@ -632,16 +638,22 @@ export default function App() {
           <button type="button" className="expression-insert-button" disabled={running || !expressionBuilderSelectedVariable} onClick={() => expressionBuilderSelectedVariable && appendExpressionToken(expressionKey, expressionBuilderSelectedVariable.name)}>Insert variable</button>
         </div>
         <div className="expression-builder-row">
-          <label>Built-in function
-            <select disabled={running} value={expressionBuilderSelectedFunction?.name ?? ''} onChange={(event) => setExpressionBuilderFunction(event.target.value)}>
+          <label>Function
+            <select disabled={running} value={expressionBuilderFunction} onChange={(event) => setExpressionBuilderFunction(event.target.value)}>
               {['String', 'Number', 'Date', 'Array / JSON', 'Conversion'].map((category) => (
                 <optgroup key={category} label={category}>
                   {EXPRESSION_FUNCTIONS.filter((helper) => helper.category === category).map((helper) => <option key={helper.name} value={helper.name}>{helper.signature}</option>)}
                 </optgroup>
               ))}
+              {(base.functions ?? []).length > 0 && <optgroup label="Workflow functions">
+                {(base.functions ?? []).map((definition) => <option key={definition.id} value={'workflow:' + definition.id}>{definition.name}({definition.parameters.map((parameter) => parameter.name).join(', ')}) → {definition.returnType}</option>)}
+              </optgroup>}
             </select>
           </label>
-          <button type="button" className="expression-insert-button" disabled={running || !expressionBuilderSelectedFunction} onClick={() => expressionBuilderSelectedFunction && appendExpressionToken(expressionKey, expressionFunctionTemplate(expressionBuilderSelectedFunction.name))}>Insert function</button>
+          <button type="button" className="expression-insert-button" disabled={running || (!expressionBuilderSelectedWorkflowFunction && !expressionBuilderSelectedFunction)} onClick={() => {
+            if (expressionBuilderSelectedWorkflowFunction) appendExpressionToken(expressionKey, workflowFunctionTemplate(expressionBuilderSelectedWorkflowFunction));
+            else if (expressionBuilderSelectedFunction) appendExpressionToken(expressionKey, expressionFunctionTemplate(expressionBuilderSelectedFunction.name));
+          }}>Insert function</button>
         </div>
         <div className="expression-builder-row">
           <label>Literal type
@@ -671,7 +683,7 @@ export default function App() {
             <button type="button" disabled={running} onClick={() => appendExpressionToken(expressionKey, ',', 'comma')}>,</button>
           </div>
         </div>
-        <div className="hint">Tokens are appended to the end of this expression. You can edit the expression directly above. Function templates use the allowlisted built-in helpers only; arbitrary JavaScript is not evaluated.</div>
+        <div className="hint">Tokens are appended to the end of this expression. You can edit the expression directly above. Function templates use built-in or defined workflow functions only; arbitrary JavaScript is not evaluated.</div>
       </div>
     </details>
   );
@@ -707,6 +719,94 @@ export default function App() {
       variables: (current.variables ?? []).filter((variable) => variable.id !== id)
     }));
     setStatus('Workflow variable removed.');
+  };
+
+  const addWorkflowFunction = () => {
+    const existing = new Set([...(base.functions ?? []).map((definition) => definition.name.toLowerCase()), ...EXPRESSION_FUNCTIONS.map((helper) => helper.name.toLowerCase())]);
+    let suffix = 1;
+    while (existing.has('customfunction' + suffix)) suffix += 1;
+    const definition: WorkflowFunctionDefinition = {
+      id: createId('function'), name: 'customFunction' + suffix,
+      parameters: [{ id: createId('parameter'), name: 'value', type: 'number' }],
+      localVariables: [], returnType: 'number', returnExpression: 'value * 2'
+    };
+    setBase((current) => ({ ...current, functions: [...(current.functions ?? []), definition] }));
+    setStatus('Reusable workflow function added.');
+  };
+
+  const updateWorkflowFunction = (id: string, patch: Partial<WorkflowFunctionDefinition>) => {
+    setBase((current) => ({
+      ...current,
+      functions: (current.functions ?? []).map((definition) => definition.id === id ? { ...definition, ...patch } : definition)
+    }));
+  };
+
+  const removeWorkflowFunction = (id: string) => {
+    setBase((current) => ({ ...current, functions: (current.functions ?? []).filter((definition) => definition.id !== id) }));
+    setStatus('Workflow function removed. Any expressions calling it must be updated.');
+  };
+
+  const addFunctionParameter = (functionId: string) => {
+    setBase((current) => ({
+      ...current,
+      functions: (current.functions ?? []).map((definition) => {
+        if (definition.id !== functionId) return definition;
+        const used = new Set([...definition.parameters.map((item) => item.name), ...(definition.localVariables ?? []).map((item) => item.name)]);
+        let suffix = 1;
+        while (used.has('parameter' + suffix)) suffix += 1;
+        return { ...definition, parameters: [...definition.parameters, { id: createId('parameter'), name: 'parameter' + suffix, type: 'string' as const }] };
+      })
+    }));
+  };
+
+  const updateFunctionParameter = (functionId: string, parameterId: string, patch: Partial<WorkflowFunctionParameterDefinition>) => {
+    setBase((current) => ({
+      ...current,
+      functions: (current.functions ?? []).map((definition) => definition.id === functionId
+        ? { ...definition, parameters: definition.parameters.map((parameter) => parameter.id === parameterId ? { ...parameter, ...patch } : parameter) }
+        : definition)
+    }));
+  };
+
+  const removeFunctionParameter = (functionId: string, parameterId: string) => {
+    setBase((current) => ({
+      ...current,
+      functions: (current.functions ?? []).map((definition) => definition.id === functionId
+        ? { ...definition, parameters: definition.parameters.filter((parameter) => parameter.id !== parameterId) }
+        : definition)
+    }));
+  };
+
+  const addFunctionLocalVariable = (functionId: string) => {
+    setBase((current) => ({
+      ...current,
+      functions: (current.functions ?? []).map((definition) => {
+        if (definition.id !== functionId) return definition;
+        const locals = definition.localVariables ?? [];
+        const used = new Set([...definition.parameters.map((item) => item.name), ...locals.map((item) => item.name)]);
+        let suffix = 1;
+        while (used.has('local' + suffix)) suffix += 1;
+        return { ...definition, localVariables: [...locals, { id: createId('local'), name: 'local' + suffix, type: 'number' as const, expression: '0' }] };
+      })
+    }));
+  };
+
+  const updateFunctionLocalVariable = (functionId: string, localId: string, patch: Partial<WorkflowFunctionLocalVariableDefinition>) => {
+    setBase((current) => ({
+      ...current,
+      functions: (current.functions ?? []).map((definition) => definition.id === functionId
+        ? { ...definition, localVariables: (definition.localVariables ?? []).map((local) => local.id === localId ? { ...local, ...patch } : local) }
+        : definition)
+    }));
+  };
+
+  const removeFunctionLocalVariable = (functionId: string, localId: string) => {
+    setBase((current) => ({
+      ...current,
+      functions: (current.functions ?? []).map((definition) => definition.id === functionId
+        ? { ...definition, localVariables: (definition.localVariables ?? []).filter((local) => local.id !== localId) }
+        : definition)
+    }));
   };
 
   const appendRecordedActions = (actions: RecordedAction[]) => {
@@ -1238,6 +1338,59 @@ export default function App() {
                 </div>
               ))}
               {(base.variables ?? []).length === 0 && <div className="field-hint">No variables created yet.</div>}
+
+              <div className="properties-section-title">WORKFLOW FUNCTIONS</div>
+              <div className="hint">Create reusable, pure functions with typed parameters, ordered local variables and a typed return expression. A function can access only its own parameters and local variables, not workflow/global variables. Call it from any expression using its name, for example <code>customFunction1(5)</code>.</div>
+              <button type="button" className="variable-add" disabled={running} onClick={addWorkflowFunction}><Plus size={13} /> Add function</button>
+              {(base.functions ?? []).map((definition) => (
+                <details className="workflow-function-card" key={definition.id}>
+                  <summary>{definition.name} · returns {definition.returnType}</summary>
+                  <div className="workflow-function-content">
+                    <label>Function name
+                      <input disabled={running} value={definition.name} onChange={(event) => updateWorkflowFunction(definition.id, { name: event.target.value })} />
+                    </label>
+                    <label>Return type
+                      <select disabled={running} value={definition.returnType} onChange={(event) => updateWorkflowFunction(definition.id, { returnType: event.target.value as WorkflowFunctionDefinition['returnType'] })}>
+                        <option value="string">String</option><option value="number">Number</option><option value="boolean">Boolean</option>
+                      </select>
+                    </label>
+                    <div className="workflow-function-subtitle">PARAMETERS</div>
+                    {(definition.parameters ?? []).map((parameter) => (
+                      <div className="workflow-function-variable" key={parameter.id}>
+                        <input aria-label="Parameter name" disabled={running} value={parameter.name} onChange={(event) => updateFunctionParameter(definition.id, parameter.id, { name: event.target.value })} />
+                        <select aria-label="Parameter type" disabled={running} value={parameter.type} onChange={(event) => updateFunctionParameter(definition.id, parameter.id, { type: event.target.value as WorkflowFunctionParameterDefinition['type'] })}>
+                          <option value="string">String</option><option value="number">Number</option><option value="boolean">Boolean</option>
+                        </select>
+                        <button type="button" aria-label={'Remove parameter ' + parameter.name} disabled={running} onClick={() => removeFunctionParameter(definition.id, parameter.id)}><Trash2 size={12} /></button>
+                      </div>
+                    ))}
+                    <button type="button" className="variable-add" disabled={running || definition.parameters.length >= 20} onClick={() => addFunctionParameter(definition.id)}><Plus size={12} /> Add parameter</button>
+                    <div className="workflow-function-subtitle">LOCAL VARIABLES</div>
+                    {(definition.localVariables ?? []).map((local) => (
+                      <div className="workflow-function-local" key={local.id}>
+                        <div className="workflow-function-variable">
+                          <input aria-label="Local variable name" disabled={running} value={local.name} onChange={(event) => updateFunctionLocalVariable(definition.id, local.id, { name: event.target.value })} />
+                          <select aria-label="Local variable type" disabled={running} value={local.type} onChange={(event) => updateFunctionLocalVariable(definition.id, local.id, { type: event.target.value as WorkflowFunctionLocalVariableDefinition['type'] })}>
+                            <option value="string">String</option><option value="number">Number</option><option value="boolean">Boolean</option>
+                          </select>
+                          <button type="button" aria-label={'Remove local variable ' + local.name} disabled={running} onClick={() => removeFunctionLocalVariable(definition.id, local.id)}><Trash2 size={12} /></button>
+                        </div>
+                        <label>Expression
+                          <textarea rows={2} spellCheck={false} disabled={running} value={local.expression} onChange={(event) => updateFunctionLocalVariable(definition.id, local.id, { expression: event.target.value })} />
+                        </label>
+                      </div>
+                    ))}
+                    <button type="button" className="variable-add" disabled={running || (definition.localVariables ?? []).length >= 20} onClick={() => addFunctionLocalVariable(definition.id)}><Plus size={12} /> Add local variable</button>
+                    <label>Return expression
+                      <textarea rows={3} spellCheck={false} disabled={running} value={definition.returnExpression} onChange={(event) => updateWorkflowFunction(definition.id, { returnExpression: event.target.value })} />
+                    </label>
+                    <div className="hint">Local expressions run from top to bottom. Each parameter, local value and final result must match its declared type. Other workflow functions can be called here; recursive calls are blocked.</div>
+                    <button type="button" className="workflow-function-remove" disabled={running} onClick={() => removeWorkflowFunction(definition.id)}><Trash2 size={12} /> Remove function</button>
+                  </div>
+                </details>
+              ))}
+              {(base.functions ?? []).length === 0 && <div className="field-hint">No reusable functions created yet.</div>}
+
             </div>
           ) : (
             <div className="properties">

@@ -285,3 +285,18 @@ footer span:first-child { color: #66cba6; }
 .console-variable-group { display:flex; flex:0 0 auto; flex-direction:column; gap:4px; }
 .console-variable-group-title { color:#7898c1; font-size:8px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
 .console-variable-group-items { display:flex; gap:7px; }
+
+
+/* Reusable workflow function editor */
+.workflow-function-card { display:flex; flex-direction:column; border:1px solid #2b405e; border-radius:6px; background:#111e32; overflow:hidden; }
+.workflow-function-card summary { padding:9px 10px; color:#c4d6ef; font-size:9px; font-weight:700; cursor:pointer; }
+.workflow-function-content { display:flex; flex-direction:column; gap:9px; padding:0 10px 10px; }
+.workflow-function-content > label { display:flex; flex-direction:column; gap:5px; color:#9fb2cb; font-size:9px; }
+.workflow-function-subtitle { padding-top:5px; border-bottom:1px solid #2b405e; color:#7898c1; font-size:8px; font-weight:800; letter-spacing:.09em; }
+.workflow-function-variable { display:grid; grid-template-columns:minmax(0,1fr) 88px 30px; gap:6px; align-items:center; }
+.workflow-function-variable input, .workflow-function-variable select { min-width:0; width:100%; }
+.workflow-function-variable button { width:30px; height:30px; display:grid; place-items:center; border:1px solid #60404a; border-radius:5px; color:#f0a3aa; background:#30202b; }
+.workflow-function-local { display:flex; flex-direction:column; gap:7px; padding:8px; border:1px solid #263a55; border-radius:5px; background:#0d1929; }
+.workflow-function-local label { display:flex; flex-direction:column; gap:5px; color:#9fb2cb; font-size:9px; }
+.workflow-function-remove { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:29px; border:1px solid #60404a; border-radius:5px; color:#f0a3aa; background:#30202b; font-size:9px; }
+.workflow-function-remove:disabled { opacity:.45; cursor:not-allowed; }

@@ -273,3 +273,15 @@ footer span:first-child { color: #66cba6; }
 .expression-token-grid button { min-height:27px; border:1px solid #2d4564; border-radius:4px; color:#d4e2f5; background:#172840; font-size:10px; }
 .expression-token-grid button:hover:not(:disabled) { border-color:#6d98dd; background:#24436c; }
 .expression-token-grid button:disabled { opacity:.4; cursor:not-allowed; }
+
+
+/* Variable groups and scope controls */
+.variable-group { display:flex; flex-direction:column; gap:7px; }
+.variable-group-heading { padding:5px 7px; border-bottom:1px solid #2b405e; color:#8fa8ca; font-size:8px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; }
+.variable-meta-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; }
+.variable-meta-row label { display:flex; min-width:0; flex-direction:column; gap:5px; color:#9caec6; font-size:9px; }
+.variable-meta-row input, .variable-meta-row select { min-width:0; width:100%; }
+.console-variable-list { display:flex; gap:12px; overflow-x:auto; padding-bottom:2px; }
+.console-variable-group { display:flex; flex:0 0 auto; flex-direction:column; gap:4px; }
+.console-variable-group-title { color:#7898c1; font-size:8px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
+.console-variable-group-items { display:flex; gap:7px; }

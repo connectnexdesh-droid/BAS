@@ -195,6 +195,16 @@ export default function App() {
   const conditionBuilderSelectedVariable = (base.variables ?? []).find((variable) => variable.name === conditionBuilderVariable) ?? (base.variables ?? [])[0];
   const expressionBuilderSelectedVariable = (base.variables ?? []).find((variable) => variable.name === expressionBuilderVariable) ?? (base.variables ?? [])[0];
   const expressionBuilderSelectedFunction = EXPRESSION_FUNCTIONS.find((helper) => helper.name === expressionBuilderFunction) ?? EXPRESSION_FUNCTIONS[0];
+  const groupedWorkflowVariables = useMemo(() => {
+    const groups = new Map<string, WorkflowVariableDefinition[]>();
+    for (const variable of base.variables ?? []) {
+      const groupName = variable.group?.trim() || 'General';
+      const group = groups.get(groupName) ?? [];
+      group.push(variable);
+      groups.set(groupName, group);
+    }
+    return Array.from(groups.entries());
+  }, [base.variables]);
   const nodeTypes = useMemo(() => ({}), []);
 
   useEffect(() => window.bas.automation.onLog((entry) => {
@@ -678,7 +688,7 @@ export default function App() {
     let suffix = 1;
     while (existing.has('variable' + suffix)) suffix += 1;
     const variable: WorkflowVariableDefinition = {
-      id: createId('variable'), name: 'variable' + suffix, type: 'string', initialValue: ''
+      id: createId('variable'), name: 'variable' + suffix, type: 'string', initialValue: '', scope: 'workflow', group: 'General'
     };
     setBase((current) => ({ ...current, variables: [...(current.variables ?? []), variable] }));
     setStatus('Workflow variable added.');
@@ -863,7 +873,12 @@ export default function App() {
   const run = async (startAtNodeId?: string, endAtNodeId?: string) => {
     if (running || recording || recordingBusy) return;
     setLogs([]);
-    setRuntimeVariables(Object.fromEntries((base.variables ?? []).map((variable) => [variable.name, variable.initialValue])));
+    setRuntimeVariables((current) => Object.fromEntries((base.variables ?? []).map((variable) => [
+      variable.name,
+      variable.scope === 'global' && Object.prototype.hasOwnProperty.call(current, variable.name)
+        ? current[variable.name] as string | number | boolean | null
+        : variable.initialValue
+    ])));
     setRunning(true);
     setPaused(false);
     setStatus(startAtNodeId && endAtNodeId === startAtNodeId
@@ -1190,25 +1205,36 @@ export default function App() {
               </label>
               <div className="hint">Set timeout to 0 for no workflow deadline. A deadline closes the active browser context. Failure policy applies after safe retries are exhausted; individual actions can override it.</div>
               <div className="properties-section-title">WORKFLOW VARIABLES</div>
-              <div className="hint">Create typed values once and reuse them throughout the workflow. In text fields use <code>{'{{variableName}}'}</code> or <code>{'{{expression}}'}</code>, for example <code>{'{{price * quantity}}'}</code>.</div>
+              <div className="hint">Create typed variables and organize them into groups. Workflow variables reset to their initial values on each run. Global variables are shared by name across workflows until BAS Studio closes; their initial value is used only the first time. Concurrent workflows cannot use the same global variable at once.</div>
               <button type="button" className="variable-add" disabled={running} onClick={addWorkflowVariable}><Plus size={13} /> Add variable</button>
-              {(base.variables ?? []).map((variable) => (
-                <div className="variable-card" key={variable.id}>
-                  <div className="variable-row">
-                    <input aria-label="Variable name" disabled={running} value={variable.name} onChange={(event) => updateWorkflowVariable(variable.id, { name: event.target.value })} />
-                    <select aria-label="Variable type" disabled={running} value={variable.type} onChange={(event) => {
-                      const type = event.target.value as WorkflowVariableDefinition['type'];
-                      updateWorkflowVariable(variable.id, { type, initialValue: type === 'number' ? 0 : type === 'boolean' ? false : '' });
-                    }}>
-                      <option value="string">String</option><option value="number">Number</option><option value="boolean">Boolean</option>
-                    </select>
-                    <button type="button" aria-label={'Remove variable ' + variable.name} disabled={running} onClick={() => removeWorkflowVariable(variable.id)}><Trash2 size={13} /></button>
-                  </div>
-                  <label>Initial value
-                    {variable.type === 'boolean'
-                      ? <select disabled={running} value={String(variable.initialValue)} onChange={(event) => updateWorkflowVariable(variable.id, { initialValue: event.target.value === 'true' })}><option value="true">True</option><option value="false">False</option></select>
-                      : <input disabled={running} type={variable.type === 'number' ? 'number' : 'text'} step={variable.type === 'number' ? 'any' : undefined} value={String(variable.initialValue)} onChange={(event) => updateWorkflowVariable(variable.id, { initialValue: variable.type === 'number' ? Number(event.target.value) : event.target.value })} />}
-                  </label>
+              {groupedWorkflowVariables.map(([groupName, groupVariables]) => (
+                <div className="variable-group" key={groupName}>
+                  <div className="variable-group-heading">{groupName}</div>
+                  {groupVariables.map((variable) => (
+                    <div className="variable-card" key={variable.id}>
+                      <div className="variable-row">
+                        <input aria-label="Variable name" disabled={running} value={variable.name} onChange={(event) => updateWorkflowVariable(variable.id, { name: event.target.value })} />
+                        <select aria-label="Variable type" disabled={running} value={variable.type} onChange={(event) => {
+                          const type = event.target.value as WorkflowVariableDefinition['type'];
+                          updateWorkflowVariable(variable.id, { type, initialValue: type === 'number' ? 0 : type === 'boolean' ? false : '' });
+                        }}>
+                          <option value="string">String</option><option value="number">Number</option><option value="boolean">Boolean</option>
+                        </select>
+                        <button type="button" aria-label={'Remove variable ' + variable.name} disabled={running} onClick={() => removeWorkflowVariable(variable.id)}><Trash2 size={13} /></button>
+                      </div>
+                      <div className="variable-meta-row">
+                        <label>Group<input type="text" maxLength={64} disabled={running} placeholder="General" value={variable.group ?? ''} onChange={(event) => updateWorkflowVariable(variable.id, { group: event.target.value })} /></label>
+                        <label>Scope<select disabled={running} value={variable.scope ?? 'workflow'} onChange={(event) => updateWorkflowVariable(variable.id, { scope: event.target.value as WorkflowVariableDefinition['scope'] })}>
+                          <option value="workflow">Workflow</option><option value="global">Global (session)</option>
+                        </select></label>
+                      </div>
+                      <label>Initial value
+                        {variable.type === 'boolean'
+                          ? <select disabled={running} value={String(variable.initialValue)} onChange={(event) => updateWorkflowVariable(variable.id, { initialValue: event.target.value === 'true' })}><option value="true">True</option><option value="false">False</option></select>
+                          : <input disabled={running} type={variable.type === 'number' ? 'number' : 'text'} step={variable.type === 'number' ? 'any' : undefined} value={String(variable.initialValue)} onChange={(event) => updateWorkflowVariable(variable.id, { initialValue: variable.type === 'number' ? Number(event.target.value) : event.target.value })} />}
+                      </label>
+                    </div>
+                  ))}
                 </div>
               ))}
               {(base.variables ?? []).length === 0 && <div className="field-hint">No variables created yet.</div>}
@@ -1553,13 +1579,20 @@ export default function App() {
           {(base.variables ?? []).length > 0 && <div className="console-variable-watch">
             <span className="console-variable-title">VARIABLE WATCH</span>
             <div className="console-variable-list">
-              {(base.variables ?? []).map((variable) => {
-                const hasRuntimeValue = Object.prototype.hasOwnProperty.call(runtimeVariables, variable.name);
-                const value = hasRuntimeValue ? runtimeVariables[variable.name] : variable.initialValue;
-                return <div className="console-variable-item" key={'console-watch-' + variable.id}>
-                  <span>{variable.name}</span><code>{value === null ? 'null' : String(value)}</code>
-                </div>;
-              })}
+              {groupedWorkflowVariables.map(([groupName, groupVariables]) => (
+                <div className="console-variable-group" key={'watch-group-' + groupName}>
+                  <span className="console-variable-group-title">{groupName}</span>
+                  <div className="console-variable-group-items">
+                    {groupVariables.map((variable) => {
+                      const hasRuntimeValue = Object.prototype.hasOwnProperty.call(runtimeVariables, variable.name);
+                      const value = hasRuntimeValue ? runtimeVariables[variable.name] : variable.initialValue;
+                      return <div className="console-variable-item" key={'console-watch-' + variable.id}>
+                        <span>{variable.name}{variable.scope === 'global' ? ' · Global' : ''}</span><code>{value === null ? 'null' : String(value)}</code>
+                      </div>;
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>}
           <div className="log-list">
